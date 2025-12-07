@@ -29,25 +29,20 @@ const WalletPage: React.FC<WalletPageProps> = ({ onNavigate }) => {
   const [activeTab, setActiveTab] = useState<'deposit' | 'withdraw'>('deposit');
   const [amount, setAmount] = useState<string>('');
   const [destination, setDestination] = useState<string>('');
-  const [depositAddress, setDepositAddress] = useState<string>('');
+  const [depositAddress] = useState<string>('UXUFAQMCXZPZBCZVXVDCVLBPSZWAMLZHMAVYMYZBWGZJJKIQPDYBFUFAEPHM');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [success, setSuccess] = useState<string>('');
-
-  // Initialize deposit on component mount
-  React.useEffect(() => {
-    const initDeposit = async () => {
-      try {
-        const response = await walletAPI.initDeposit();
-        setDepositAddress(response.deposit_address);
-      } catch (err) {
-        console.error('Failed to initialize deposit:', err);
-        setError('Failed to load deposit address');
-      }
-    };
-
-    initDeposit();
-  }, []);
+  
+  // Deposit modal states
+  const [showDepositModal, setShowDepositModal] = useState<boolean>(false);
+  const [transactionId, setTransactionId] = useState<string>('');
+  const [description, setDescription] = useState<string>('');
+  const [depositId, setDepositId] = useState<string>('');
+  const [depositInstructions, setDepositInstructions] = useState<string>('');
+  const [isInitializing, setIsInitializing] = useState<boolean>(false);
+  const [depositAmount, setDepositAmount] = useState<string>('');
+  const [isConfirming, setIsConfirming] = useState<boolean>(false);
 
   const handleWithdraw = async () => {
     if (!destination || !amount) {
@@ -69,6 +64,79 @@ const WalletPage: React.FC<WalletPageProps> = ({ onNavigate }) => {
       setError(err.message || 'Withdrawal failed. Please try again.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleInitializeDeposit = async () => {
+    setIsInitializing(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      const token = localStorage.getItem('access_token');
+      const response = await fetch('http://172.105.43.228:8001/wallet/deposit/init', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      setDepositId(data.deposit_id);
+      setDepositInstructions(data.instructions);
+      setSuccess('Deposit initialized successfully!');
+    } catch (err: any) {
+      setError(err.message || 'Failed to initialize deposit. Please try again.');
+    } finally {
+      setIsInitializing(false);
+    }
+  };
+
+  const handleConfirmTransaction = async () => {
+    if (!transactionId || !depositAmount) {
+      setError('Please enter both transaction ID and amount');
+      return;
+    }
+
+    setIsConfirming(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      const token = localStorage.getItem('access_token');
+      const response = await fetch('http://172.105.43.228:8001/wallet/deposit/confirm', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          tx_hash: transactionId,
+          amount: parseFloat(depositAmount)
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      setSuccess(data.message || 'Deposit confirmed successfully!');
+      
+      // Clear form fields after successful confirmation
+      setTimeout(() => {
+        setTransactionId('');
+        setDepositAmount('');
+      }, 2000);
+    } catch (err: any) {
+      setError(err.message || 'Failed to confirm deposit. Please try again.');
+    } finally {
+      setIsConfirming(false);
     }
   };
 
@@ -125,7 +193,7 @@ const WalletPage: React.FC<WalletPageProps> = ({ onNavigate }) => {
                 <p className="text-xl font-bold text-white">${totalValue.toLocaleString()}</p>
               </div>
               <button 
-                onClick={() => setActiveTab('deposit')}
+                onClick={() => setShowDepositModal(true)}
                 className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-accent-cyan to-primary text-white font-semibold hover:shadow-lg hover:shadow-primary/30 transition-all duration-200"
               >
                 <span className="material-symbols-outlined text-lg">add_circle</span>
@@ -209,9 +277,11 @@ const WalletPage: React.FC<WalletPageProps> = ({ onNavigate }) => {
                   </div>
 
                   <div className="p-6 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center">
-                    <div className="size-48 bg-white rounded-lg flex items-center justify-center">
-                      <span className="text-gray-400 text-sm">QR Code</span>
-                    </div>
+                    <img 
+                      src="/src/components/image.png" 
+                      alt="Deposit Address QR Code" 
+                      className="size-48 rounded-lg"
+                    />
                   </div>
 
                   <div className="p-4 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
@@ -287,6 +357,185 @@ const WalletPage: React.FC<WalletPageProps> = ({ onNavigate }) => {
           </div>
         </div>
       </main>
+
+      {/* Deposit Modal */}
+      {showDepositModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-gradient-to-br from-[#1a1f2e] to-[#0f1419] border border-white/10 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto scrollbar-hide shadow-2xl">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between p-6 border-b border-white/10">
+              <h2 className="text-xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
+                Initialize Deposit
+              </h2>
+              <button
+                onClick={() => {
+                  setShowDepositModal(false);
+                  setDepositId('');
+                  setDepositInstructions('');
+                  setTransactionId('');
+                  setDescription('');
+                  setError('');
+                  setSuccess('');
+                }}
+                className="text-gray-400 hover:text-white transition-colors p-1 hover:bg-white/10 rounded-lg"
+              >
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="p-6 space-y-6">
+              {/* Error/Success Messages */}
+              {error && (
+                <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20">
+                  <div className="flex items-start gap-3">
+                    <span className="material-symbols-outlined text-red-400 text-xl">error</span>
+                    <p className="text-sm text-red-400">{error}</p>
+                  </div>
+                </div>
+              )}
+
+              {success && (
+                <div className="p-4 rounded-lg bg-green-500/10 border border-green-500/20">
+                  <div className="flex items-start gap-3">
+                    <span className="material-symbols-outlined text-green-400 text-xl">check_circle</span>
+                    <p className="text-sm text-green-400">{success}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Form Fields */}
+              <div className="space-y-4">
+                {/* Instructions */}
+                <div className="p-4 rounded-lg bg-gradient-to-br from-blue-500/10 to-cyan-500/10 border border-blue-500/20">
+                  <div className="flex items-start gap-3">
+                    <span className="material-symbols-outlined text-blue-400 text-xl">info</span>
+                    <div>
+                      <p className="text-sm font-semibold text-blue-400 mb-2">How to Add Money</p>
+                      <p className="text-sm text-gray-200 leading-relaxed">
+                        Send the amount you want to invest to the wallet address below. After sending, click "Initialize Deposit" to track your transaction.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Deposit Address */}
+                <div>
+                  <label className="text-sm font-semibold text-gray-400 mb-2 block">Deposit Address</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={depositAddress}
+                      readOnly
+                      className="flex-1 bg-white/5 border border-white/10 rounded-lg py-3 px-4 text-white text-sm font-mono focus:outline-none"
+                    />
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(depositAddress);
+                        setSuccess('Address copied to clipboard!');
+                        setTimeout(() => setSuccess(''), 3000);
+                      }}
+                      className="p-3 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-accent-cyan text-lg">content_copy</span>
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleInitializeDeposit}
+                  disabled={isInitializing}
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-accent-cyan to-primary text-white font-bold hover:shadow-lg hover:shadow-primary/30 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isInitializing ? 'Initializing...' : 'Initialize Deposit'}
+                </button>
+
+                {/* Payment Link Message */}
+                <div className="p-4 rounded-lg bg-gradient-to-br from-purple-500/10 to-pink-500/10 border border-purple-500/20">
+                  <div className="flex items-start gap-3">
+                    <span className="material-symbols-outlined text-purple-400 text-xl">link</span>
+                    <div>
+                      <p className="text-sm text-gray-200 leading-relaxed">
+                        Perform transaction at{' '}
+                        <a 
+                          href="https://wallet.qubic.org/payment" 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="text-accent-cyan hover:text-white underline transition-colors"
+                        >
+                          https://wallet.qubic.org/payment
+                        </a>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Transaction ID */}
+                <div>
+                  <label className="text-sm font-semibold text-gray-400 mb-2 block">
+                    Transaction ID <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={transactionId}
+                    onChange={(e) => setTransactionId(e.target.value)}
+                    placeholder="Enter transaction hash"
+                    required
+                    className="w-full bg-white/5 border border-white/10 rounded-lg py-3 px-4 text-white placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all duration-200"
+                  />
+                </div>
+
+                {/* Amount */}
+                <div>
+                  <label className="text-sm font-semibold text-gray-400 mb-2 block">
+                    Amount (QUBIC) <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    value={depositAmount}
+                    onChange={(e) => setDepositAmount(e.target.value)}
+                    placeholder="Enter amount in QUBIC"
+                    step="0.01"
+                    required
+                    className="w-full bg-white/5 border border-white/10 rounded-lg py-3 px-4 text-white placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all duration-200"
+                  />
+                </div>
+
+                {/* Confirm Transaction Button */}
+                <button
+                  onClick={handleConfirmTransaction}
+                  disabled={isConfirming || !transactionId || !depositAmount}
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-green-500 to-emerald-500 text-white font-bold hover:shadow-lg hover:shadow-green-500/30 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isConfirming ? 'Confirming...' : 'Confirm Transaction'}
+                </button>
+              </div>
+
+              {/* Deposit ID Display */}
+              {depositId && (
+                <div className="space-y-4 pt-4 border-t border-white/10">
+                  <div className="p-4 rounded-lg bg-gradient-to-br from-green-500/10 to-emerald-500/10 border border-green-500/20">
+                    <p className="text-xs font-semibold text-green-400 uppercase tracking-wider mb-2">Deposit ID</p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-mono text-white flex-1 break-all">{depositId}</p>
+                      <button
+                        onClick={() => {
+                          navigator.clipboard.writeText(depositId);
+                          setSuccess('Deposit ID copied to clipboard!');
+                          setTimeout(() => setSuccess(''), 3000);
+                        }}
+                        className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-accent-cyan text-lg">content_copy</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
