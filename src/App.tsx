@@ -8,6 +8,7 @@ import TaskCenter from './components/TaskCenter'
 import ApprovalsCenter from './components/ApprovalsCenter'
 import VaultSettings from './components/VaultSettings'
 import WalletPage from './components/WalletPage'
+import VoiceAssistant from './components/VoiceAssistant'
 
 type Page = 'login' | 'signup' | 'intro' | 'dashboard' | 'agent-console' | 'task-center' | 'approvals' | 'vault-settings' | 'wallet';
 
@@ -21,11 +22,10 @@ function App() {
         <div className="bg-surface-dark/50 border-b border-white/10 px-8 py-2 flex gap-4 overflow-x-auto">
           <button
             onClick={() => setCurrentPage('intro')}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
-              currentPage === 'intro'
-                ? 'bg-primary text-white'
-                : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
-            }`}
+            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${currentPage === 'intro'
+              ? 'bg-primary text-white'
+              : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+              }`}
           >
             <span className="flex items-center gap-2">
               <span className="material-symbols-outlined text-base">home</span>
@@ -34,11 +34,10 @@ function App() {
           </button>
           <button
             onClick={() => setCurrentPage('dashboard')}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
-              currentPage === 'dashboard'
-                ? 'bg-primary text-white'
-                : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
-            }`}
+            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${currentPage === 'dashboard'
+              ? 'bg-primary text-white'
+              : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+              }`}
           >
             <span className="flex items-center gap-2">
               <span className="material-symbols-outlined text-base">dashboard</span>
@@ -47,11 +46,10 @@ function App() {
           </button>
           <button
             onClick={() => setCurrentPage('agent-console')}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
-              currentPage === 'agent-console'
-                ? 'bg-primary text-white'
-                : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
-            }`}
+            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${currentPage === 'agent-console'
+              ? 'bg-primary text-white'
+              : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+              }`}
           >
             <span className="flex items-center gap-2">
               <span className="material-symbols-outlined text-base">smart_toy</span>
@@ -60,11 +58,10 @@ function App() {
           </button>
           <button
             onClick={() => setCurrentPage('task-center')}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
-              currentPage === 'task-center'
-                ? 'bg-primary text-white'
-                : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
-            }`}
+            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${currentPage === 'task-center'
+              ? 'bg-primary text-white'
+              : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+              }`}
           >
             <span className="flex items-center gap-2">
               <span className="material-symbols-outlined text-base">list_alt</span>
@@ -73,11 +70,10 @@ function App() {
           </button>
           <button
             onClick={() => setCurrentPage('approvals')}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
-              currentPage === 'approvals'
-                ? 'bg-primary text-white'
-                : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
-            }`}
+            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${currentPage === 'approvals'
+              ? 'bg-primary text-white'
+              : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+              }`}
           >
             <span className="flex items-center gap-2">
               <span className="material-symbols-outlined text-base">thumb_up</span>
@@ -86,11 +82,10 @@ function App() {
           </button>
           <button
             onClick={() => setCurrentPage('vault-settings')}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
-              currentPage === 'vault-settings'
-                ? 'bg-primary text-white'
-                : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
-            }`}
+            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${currentPage === 'vault-settings'
+              ? 'bg-primary text-white'
+              : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+              }`}
           >
             <span className="flex items-center gap-2">
               <span className="material-symbols-outlined text-base">security</span>
@@ -99,11 +94,10 @@ function App() {
           </button>
           <button
             onClick={() => setCurrentPage('wallet')}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
-              currentPage === 'wallet'
-                ? 'bg-primary text-white'
-                : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
-            }`}
+            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${currentPage === 'wallet'
+              ? 'bg-primary text-white'
+              : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+              }`}
           >
             <span className="flex items-center gap-2">
               <span className="material-symbols-outlined text-base">account_balance_wallet</span>
@@ -132,6 +126,9 @@ function App() {
       {currentPage === 'approvals' && <ApprovalsCenter onNavigate={(page) => setCurrentPage(page as Page)} />}
       {currentPage === 'vault-settings' && <VaultSettings onNavigate={(page) => setCurrentPage(page as Page)} />}
       {currentPage === 'wallet' && <WalletPage onNavigate={(page) => setCurrentPage(page as Page)} />}
+
+      {/* Voice Assistant - visible on all authenticated pages */}
+      {currentPage !== 'login' && currentPage !== 'signup' && <VoiceAssistant />}
     </div>
   );
 }
