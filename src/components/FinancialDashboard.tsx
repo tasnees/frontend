@@ -21,22 +21,6 @@ interface AgentActivity {
   type: 'success' | 'warning' | 'info';
 }
 
-interface Goal {
-  id: string;
-  title: string;
-  current: number;
-  target: number;
-  percentage: number;
-}
-
-interface Stats {
-  totalBalance: string;
-  balanceChange: string;
-  pnl: string;
-  pnlChange: string;
-  activeAlerts: number;
-}
-
 interface FinancialDashboardProps {
   onNavigate?: (page: string) => void;
 }
@@ -47,17 +31,37 @@ const FinancialDashboard: React.FC<FinancialDashboardProps> = ({ onNavigate }) =
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
+  const [balance, setBalance] = useState<number>(0);
+  const [balanceLoading, setBalanceLoading] = useState<boolean>(false);
 
-  const [stats] = useState<Stats>({
-    totalBalance: '$125,430.50',
-    balanceChange: '+12.5%',
-    pnl: '+$15,234.80',
-    pnlChange: '+8.2%',
-    activeAlerts: 3
-  });
+  // Fetch wallet balance
+  const fetchBalance = async () => {
+    setBalanceLoading(true);
+    try {
+      const token = localStorage.getItem('access_token');
+      const response = await fetch('http://172.105.43.228:8001/wallet/balance', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        // Assuming the response has a balance field
+        setBalance(data.balance || data.QUBIC || 0);
+      }
+    } catch (err) {
+      console.error('Failed to fetch balance:', err);
+    } finally {
+      setBalanceLoading(false);
+    }
+  };
 
   // Fetch transactions on component mount
   React.useEffect(() => {
+    fetchBalance();
     fetchTransactions();
   }, []);
 
@@ -89,6 +93,83 @@ const FinancialDashboard: React.FC<FinancialDashboardProps> = ({ onNavigate }) =
       setIsLoading(false);
     }
   };
+
+  // Weekly analytics state
+  const [weeklyAnalytics, setWeeklyAnalytics] = useState<any>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState<boolean>(false);
+
+  // Fetch weekly analytics
+  const fetchWeeklyAnalytics = async () => {
+    setAnalyticsLoading(true);
+    try {
+      const token = localStorage.getItem('access_token');
+      const response = await fetch('http://172.105.43.228:8001/advisor/quick', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          scenario: 'weekly transactions summary using numbers and statistics'
+        })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        // Parse the advice text to extract statistics
+        const advice = data.advice || '';
+        
+        // Extract key metrics from the advice text
+        const tasksMatch = advice.match(/\*\*Total Tasks Executed:\*\*\s*(\d+)/);
+        const stakedMatch = advice.match(/\*\*Total Staked Amount:\*\*\s*([\d.]+)\s*QUBIC/);
+        const btcPriceMatch = advice.match(/\*\*BTC Price:\*\*\s*\$([\d,]+\.\d+)/);
+        const changeMatch = advice.match(/\*\*24h Change:\*\*\s*([+-]?[\d.]+)%/);
+        const sentimentMatch = advice.match(/\*\*Market Sentiment:\*\*\s*(\w+)/);
+        
+        setWeeklyAnalytics({
+          totalTasks: tasksMatch ? parseInt(tasksMatch[1]) : 0,
+          stakedAmount: stakedMatch ? parseFloat(stakedMatch[1]) : 0,
+          btcPrice: btcPriceMatch ? parseFloat(btcPriceMatch[1].replace(/,/g, '')) : 0,
+          priceChange: changeMatch ? parseFloat(changeMatch[1]) : 0,
+          sentiment: sentimentMatch ? sentimentMatch[1] : 'Neutral',
+          rawAdvice: advice
+        });
+      }
+    } catch (err) {
+      console.error('Failed to fetch weekly analytics:', err);
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  };
+
+  // Fetch analytics on component mount
+  React.useEffect(() => {
+    fetchBalance();
+    fetchTransactions();
+    fetchWeeklyAnalytics();
+  }, []);
+
+  // Calculate stats from transactions
+  const stats = React.useMemo(() => {
+    const totalDeposits = transactions
+      .filter(t => t.kind === 'DEPOSIT')
+      .reduce((sum, t) => sum + t.amount, 0);
+    
+    const totalWithdrawals = transactions
+      .filter(t => t.kind === 'WITHDRAWAL')
+      .reduce((sum, t) => sum + t.amount, 0);
+    
+    const netChange = totalDeposits - totalWithdrawals;
+    const changePercentage = balance > 0 ? ((netChange / balance) * 100).toFixed(1) : '0.0';
+
+    return {
+      totalBalance: `${balance.toFixed(2)} QUBIC`,
+      balanceChange: `${netChange >= 0 ? '+' : ''}${changePercentage}%`,
+      pnl: `${netChange >= 0 ? '+' : ''}${netChange.toFixed(2)} QUBIC`,
+      pnlChange: `${netChange >= 0 ? '+' : ''}${changePercentage}%`,
+      activeAlerts: 0
+    };
+  }, [transactions, balance]);
 
   const [agentActivities] = useState<AgentActivity[]>([
     {
@@ -125,29 +206,7 @@ const FinancialDashboard: React.FC<FinancialDashboardProps> = ({ onNavigate }) =
     },
   ]);
 
-  const [goals] = useState<Goal[]>([
-    {
-      id: '1',
-      title: 'Q3 Growth Target',
-      current: 85000,
-      target: 100000,
-      percentage: 85
-    },
-    {
-      id: '2',
-      title: 'Portfolio Diversification',
-      current: 7,
-      target: 10,
-      percentage: 70
-    },
-    {
-      id: '3',
-      title: 'Monthly Savings',
-      current: 4500,
-      target: 5000,
-      percentage: 90
-    },
-  ]);
+
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -345,32 +404,105 @@ const FinancialDashboard: React.FC<FinancialDashboardProps> = ({ onNavigate }) =
                 </div>
               </div>
 
-              {/* Goals */}
+              {/* Personal Growth */}
               <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl p-6">
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-bold text-white">Financial Goals</h2>
-                  <button className="text-xs text-accent-cyan hover:text-white transition-colors">Manage</button>
+                  <h2 className="text-lg font-bold text-white">Personal Growth</h2>
+                  <span className="text-xs text-gray-400">Weekly Analytics</span>
                 </div>
-                <div className="space-y-4">
-                  {goals.map((goal) => (
-                    <div key={goal.id} className="p-4 rounded-lg bg-white/5">
-                      <div className="flex items-center justify-between mb-2">
-                        <p className="text-sm font-semibold text-white">{goal.title}</p>
-                        <p className="text-xs text-gray-400">{goal.percentage}%</p>
-                      </div>
-                      <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden mb-2">
-                        <div
-                          className="h-full bg-gradient-to-r from-accent-cyan to-primary rounded-full transition-all duration-500"
-                          style={{ width: `${goal.percentage}%` }}
-                        />
-                      </div>
-                      <p className="text-xs text-gray-400">
-                        ${goal.current.toLocaleString()} / ${goal.target.toLocaleString()}
-                      </p>
+
+                {analyticsLoading && (
+                  <div className="flex items-center justify-center py-8">
+                    <div className="flex items-center gap-3">
+                      <div className="size-6 border-4 border-accent-cyan/30 border-t-accent-cyan rounded-full animate-spin"></div>
+                      <p className="text-gray-400 text-sm">Loading analytics...</p>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                )}
+
+                {!analyticsLoading && weeklyAnalytics && (
+                  <div className="space-y-4">
+                    {/* Task Completion */}
+                    <div className="p-4 rounded-lg bg-gradient-to-br from-blue-500/10 to-cyan-500/10 border border-blue-500/20">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="material-symbols-outlined text-blue-400">task_alt</span>
+                          <p className="text-sm font-semibold text-white">Tasks Completed</p>
+                        </div>
+                        <p className="text-2xl font-bold text-blue-400">{weeklyAnalytics.totalTasks}</p>
+                      </div>
+                      <p className="text-xs text-gray-400">This week</p>
+                    </div>
+
+                    {/* Staked Amount */}
+                    {weeklyAnalytics.stakedAmount > 0 && (
+                      <div className="p-4 rounded-lg bg-gradient-to-br from-purple-500/10 to-pink-500/10 border border-purple-500/20">
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <span className="material-symbols-outlined text-purple-400">savings</span>
+                            <p className="text-sm font-semibold text-white">Total Staked</p>
+                          </div>
+                          <p className="text-2xl font-bold text-purple-400">{weeklyAnalytics.stakedAmount}</p>
+                        </div>
+                        <p className="text-xs text-gray-400">QUBIC staked</p>
+                      </div>
+                    )}
+
+                    {/* Market Overview */}
+                    <div className="p-4 rounded-lg bg-white/5 border border-white/10">
+                      <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Market Overview</p>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm text-gray-300">BTC Price</span>
+                          <span className="text-sm font-semibold text-white">${weeklyAnalytics.btcPrice.toLocaleString()}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm text-gray-300">24h Change</span>
+                          <span className={`text-sm font-semibold ${weeklyAnalytics.priceChange >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                            {weeklyAnalytics.priceChange >= 0 ? '+' : ''}{weeklyAnalytics.priceChange}%
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm text-gray-300">Sentiment</span>
+                          <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
+                            weeklyAnalytics.sentiment === 'Bullish' ? 'bg-green-500/20 text-green-400' :
+                            weeklyAnalytics.sentiment === 'Bearish' ? 'bg-red-500/20 text-red-400' :
+                            'bg-gray-500/20 text-gray-400'
+                          }`}>
+                            {weeklyAnalytics.sentiment}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Activity Chart Placeholder */}
+                    <div className="p-4 rounded-lg bg-white/5 border border-white/10">
+                      <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Weekly Activity</p>
+                      <div className="h-32 flex items-end justify-between gap-2">
+                        {[40, 65, 45, 80, 55, 70, 90].map((height, index) => (
+                          <div key={index} className="flex-1 flex flex-col items-center gap-1">
+                            <div 
+                              className="w-full bg-gradient-to-t from-accent-cyan to-primary rounded-t-lg transition-all duration-300 hover:opacity-80"
+                              style={{ height: `${height}%` }}
+                            ></div>
+                            <span className="text-xs text-gray-500">
+                              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][index]}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {!analyticsLoading && !weeklyAnalytics && (
+                  <div className="flex flex-col items-center justify-center py-8">
+                    <span className="material-symbols-outlined text-gray-600 text-4xl mb-2">analytics</span>
+                    <p className="text-gray-400 text-sm">No analytics available</p>
+                  </div>
+                )}
               </div>
+
             </div>
 
             {/* Right Column - Agent Activity */}

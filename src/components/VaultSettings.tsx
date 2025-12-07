@@ -34,6 +34,10 @@ const VaultSettings: React.FC<VaultSettingsProps> = ({ onNavigate }) => {
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [success, setSuccess] = useState<string>('');
+  
+  // Edit limit state
+  const [editingLimit, setEditingLimit] = useState<SpendingLimit | null>(null);
+  const [editLimitValue, setEditLimitValue] = useState<string>('');
 
   const handleUpdatePreferences = async () => {
     setIsUpdating(true);
@@ -67,6 +71,25 @@ const VaultSettings: React.FC<VaultSettingsProps> = ({ onNavigate }) => {
       setError(err.message || 'Failed to update preferences');
     } finally {
       setIsUpdating(false);
+    }
+  };
+
+  const handleEditLimit = (limit: SpendingLimit) => {
+    setEditingLimit(limit);
+    setEditLimitValue(limit.limit.replace('$', '').replace(',', ''));
+  };
+
+  const handleSaveLimit = () => {
+    if (editingLimit) {
+      setSpendingLimits(spendingLimits.map(limit => 
+        limit.id === editingLimit.id 
+          ? { ...limit, limit: `$${parseFloat(editLimitValue).toLocaleString()}` }
+          : limit
+      ));
+      setEditingLimit(null);
+      setEditLimitValue('');
+      setSuccess('Spending limit updated successfully!');
+      setTimeout(() => setSuccess(''), 3000);
     }
   };
 
@@ -150,7 +173,12 @@ const VaultSettings: React.FC<VaultSettingsProps> = ({ onNavigate }) => {
                             <p className="text-sm font-semibold text-white">{limit.type} Limit</p>
                             <p className="text-xs text-gray-400">{limit.used} of {limit.limit} used</p>
                           </div>
-                          <button className="text-xs text-accent-cyan hover:text-white transition-colors">Edit</button>
+                          <button 
+                            onClick={() => handleEditLimit(limit)}
+                            className="text-xs text-accent-cyan hover:text-white transition-colors"
+                          >
+                            Edit
+                          </button>
                         </div>
                         <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden mb-2">
                           <div
@@ -329,6 +357,50 @@ const VaultSettings: React.FC<VaultSettingsProps> = ({ onNavigate }) => {
           </div>
         </div>
       </main>
+
+      {/* Edit Limit Modal */}
+      {editingLimit && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="bg-gradient-to-br from-[#1a1f2e] to-[#0f1419] border border-white/10 rounded-xl p-6 w-full max-w-md mx-4">
+            <h3 className="text-lg font-bold text-white mb-4">Edit {editingLimit.type} Limit</h3>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-semibold text-gray-400 mb-2 block">New Limit Amount</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">$</span>
+                  <input
+                    type="number"
+                    value={editLimitValue}
+                    onChange={(e) => setEditLimitValue(e.target.value)}
+                    className="w-full bg-white/5 border border-white/10 rounded-lg py-3 pl-8 pr-4 text-white placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all duration-200"
+                    placeholder="Enter amount"
+                  />
+                </div>
+                <p className="text-xs text-gray-400 mt-1">Current: {editingLimit.limit}</p>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => {
+                    setEditingLimit(null);
+                    setEditLimitValue('');
+                  }}
+                  className="flex-1 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold transition-all duration-200"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSaveLimit}
+                  className="flex-1 py-3 rounded-xl bg-gradient-to-r from-accent-cyan to-primary text-white font-bold hover:shadow-lg hover:shadow-primary/30 transition-all duration-200"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
