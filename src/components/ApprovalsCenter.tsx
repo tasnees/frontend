@@ -26,75 +26,95 @@ const ApprovalsCenter: React.FC<ApprovalsCenterProps> = ({ onNavigate }) => {
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('pending');
   const [selectedApproval, setSelectedApproval] = useState<Approval | null>(null);
   const [isPanelOpen, setIsPanelOpen] = useState<boolean>(false);
+  const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
 
-  const [approvals] = useState<Approval[]>([
-    {
-      id: '1',
-      type: 'trade',
-      title: 'Buy 1500 QUBIC',
-      description: 'AI recommends buying QUBIC based on bullish market signals',
-      amount: '1500',
-      asset: 'QUBIC',
-      risk: 'low',
-      confidence: 92,
-      timestamp: '2024-07-28 14:30',
-      status: 'pending',
-      details: {
-        estimatedValue: '$3,450.75',
-        fees: '$2.15',
-        impact: 'Minimal market impact expected'
-      }
-    },
-    {
-      id: '2',
-      type: 'withdrawal',
-      title: 'Withdraw 0.5 BTC',
-      description: 'Withdrawal request to external wallet',
-      amount: '0.5',
-      asset: 'BTC',
-      risk: 'medium',
-      confidence: 85,
-      timestamp: '2024-07-28 12:15',
-      status: 'pending',
-      details: {
-        estimatedValue: '$44,500.00',
-        fees: '$15.50',
-      }
-    },
-    {
-      id: '3',
-      type: 'strategy',
-      title: 'Portfolio Rebalancing',
-      description: 'Rebalance portfolio to maintain 60/40 crypto/stablecoin ratio',
-      risk: 'low',
-      confidence: 88,
-      timestamp: '2024-07-28 10:00',
-      status: 'pending',
-      details: {
-        impact: 'Low risk diversification strategy'
-      }
-    },
-    {
-      id: '4',
-      type: 'trade',
-      title: 'Sell 2 ETH',
-      description: 'Take profit on Ethereum position',
-      amount: '2',
-      asset: 'ETH',
-      risk: 'low',
-      confidence: 95,
-      timestamp: '2024-07-27 16:45',
-      status: 'approved',
-      details: {
-        estimatedValue: '$4,800.00',
-        fees: '$3.20',
-      }
-    },
-  ]);
+  // Fetch approvals when component mounts or filter changes
+  React.useEffect(() => {
+    if (selectedFilter === 'pending') {
+      fetchPendingApprovals();
+    } else if (selectedFilter === 'all') {
+      fetchAllApprovals();
+    }
+  }, [selectedFilter]);
 
-  const filteredApprovals = approvals.filter(approval => 
-    selectedFilter === 'all' || approval.status === selectedFilter
-  );
+  const fetchPendingApprovals = async () => {
+    console.log('Fetching pending approvals...');
+    setIsLoading(true);
+    setError('');
+
+    try {
+      const token = localStorage.getItem('access_token');
+      console.log('Token:', token ? 'exists' : 'missing');
+      
+      const response = await fetch('http://172.105.43.228:8001/approvals/pending', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        }
+      });
+
+      console.log('Response status:', response.status);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Error response:', errorData);
+        throw new Error(errorData.detail || `HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      console.log('Received data:', data);
+      setApprovals(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      console.error('Fetch error:', err);
+      setError(err.message || 'Failed to fetch pending approvals');
+      setApprovals([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const fetchAllApprovals = async () => {
+    console.log('Fetching all approvals...');
+    setIsLoading(true);
+    setError('');
+
+    try {
+      const token = localStorage.getItem('access_token');
+      console.log('Token:', token ? 'exists' : 'missing');
+      
+      const response = await fetch('http://172.105.43.228:8001/approvals/history?limit=50', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        }
+      });
+
+      console.log('Response status:', response.status);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Error response:', errorData);
+        throw new Error(errorData.detail || `HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      console.log('Received data:', data);
+      setApprovals(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      console.error('Fetch error:', err);
+      setError(err.message || 'Failed to fetch approval history');
+      setApprovals([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Use approvals directly - no additional filtering needed since API returns correct data
+  const filteredApprovals = approvals;
 
   const getRiskColor = (risk: string) => {
     switch (risk) {
@@ -199,7 +219,36 @@ const ApprovalsCenter: React.FC<ApprovalsCenterProps> = ({ onNavigate }) => {
         {/* Content */}
         <div className="flex-1 overflow-y-auto px-8 py-6 scrollbar-hide">
           <div className="max-w-5xl mx-auto space-y-4">
-            {filteredApprovals.map((approval) => (
+            {/* Error Message */}
+            {error && (
+              <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20">
+                <div className="flex items-start gap-3">
+                  <span className="material-symbols-outlined text-red-400 text-xl">error</span>
+                  <p className="text-sm text-red-400">{error}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Loading State */}
+            {isLoading && (
+              <div className="flex items-center justify-center py-12">
+                <div className="flex items-center gap-3">
+                  <div className="size-8 border-4 border-accent-cyan/30 border-t-accent-cyan rounded-full animate-spin"></div>
+                  <p className="text-gray-400">Loading approvals...</p>
+                </div>
+              </div>
+            )}
+
+            {/* Empty State */}
+            {!isLoading && !error && filteredApprovals.length === 0 && (
+              <div className="flex flex-col items-center justify-center py-12">
+                <span className="material-symbols-outlined text-gray-600 text-6xl mb-4">inbox</span>
+                <p className="text-gray-400 text-lg">No approvals found</p>
+              </div>
+            )}
+
+            {/* Approvals List */}
+            {!isLoading && filteredApprovals.map((approval) => (
               <div
                 key={approval.id}
                 onClick={() => {

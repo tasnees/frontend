@@ -19,7 +19,7 @@ interface VaultSettingsProps {
 }
 
 const VaultSettings: React.FC<VaultSettingsProps> = ({ onNavigate }) => {
-  const [activeTab, setActiveTab] = useState<'limits' | 'assets' | 'security'>('limits');
+  const [activeTab, setActiveTab] = useState<'limits' | 'security'>('limits');
   
   const [spendingLimits, setSpendingLimits] = useState<SpendingLimit[]>([
     { id: '1', type: 'Daily', limit: '$5,000', used: '$2,350', percentage: 47 },
@@ -27,18 +27,47 @@ const VaultSettings: React.FC<VaultSettingsProps> = ({ onNavigate }) => {
     { id: '3', type: 'Monthly', limit: '$100,000', used: '$45,200', percentage: 45 },
   ]);
 
-  const [assets, setAssets] = useState<Asset[]>([
-    { symbol: 'QUBIC', name: 'Qubic', enabled: true },
-    { symbol: 'BTC', name: 'Bitcoin', enabled: true },
-    { symbol: 'ETH', name: 'Ethereum', enabled: true },
-    { symbol: 'USDT', name: 'Tether', enabled: false },
-    { symbol: 'BNB', name: 'Binance Coin', enabled: false },
-  ]);
+  const [minBalanceReserve, setMinBalanceReserve] = useState<string>('1000');
+  const [riskTolerance, setRiskTolerance] = useState<string>('low');
+  const [feeSensitivity, setFeeSensitivity] = useState<string>('very_sensitive');
+  const [investmentGoals, setInvestmentGoals] = useState<string[]>(['growth', 'income']);
+  const [isUpdating, setIsUpdating] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
+  const [success, setSuccess] = useState<string>('');
 
-  const toggleAsset = (symbol: string) => {
-    setAssets(assets.map(asset => 
-      asset.symbol === symbol ? { ...asset, enabled: !asset.enabled } : asset
-    ));
+  const handleUpdatePreferences = async () => {
+    setIsUpdating(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      const token = localStorage.getItem('access_token');
+      const response = await fetch('http://172.105.43.228:8001/auth/preferences', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          risk_tolerance: riskTolerance,
+          fee_sensitivity: feeSensitivity,
+          investment_goals: investmentGoals,
+          min_balance_reserve: parseFloat(minBalanceReserve)
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || `HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      setSuccess('Preferences updated successfully!');
+    } catch (err: any) {
+      setError(err.message || 'Failed to update preferences');
+    } finally {
+      setIsUpdating(false);
+    }
   };
 
   return (
@@ -71,7 +100,7 @@ const VaultSettings: React.FC<VaultSettingsProps> = ({ onNavigate }) => {
 
           {/* Tabs */}
           <div className="px-8 pb-3 flex items-center gap-3">
-            {(['limits', 'assets', 'security'] as const).map((tab) => (
+            {(['limits', 'security'] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -92,6 +121,24 @@ const VaultSettings: React.FC<VaultSettingsProps> = ({ onNavigate }) => {
           <div className="max-w-4xl mx-auto space-y-6">
             {activeTab === 'limits' && (
               <>
+                {/* Error/Success Messages */}
+                {error && (
+                  <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20">
+                    <div className="flex items-start gap-3">
+                      <span className="material-symbols-outlined text-red-400 text-xl">error</span>
+                      <p className="text-sm text-red-400">{error}</p>
+                    </div>
+                  </div>
+                )}
+
+                {success && (
+                  <div className="p-4 rounded-lg bg-green-500/10 border border-green-500/20">
+                    <div className="flex items-start gap-3">
+                      <span className="material-symbols-outlined text-green-400 text-xl">check_circle</span>
+                      <p className="text-sm text-green-400">{success}</p>
+                    </div>
+                  </div>
+                )}
                 <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl p-6">
                   <h2 className="text-lg font-bold text-white mb-6">Spending Limits</h2>
                   
@@ -129,8 +176,9 @@ const VaultSettings: React.FC<VaultSettingsProps> = ({ onNavigate }) => {
                       <label className="text-sm font-semibold text-gray-400 mb-2 block">Reserve Amount</label>
                       <div className="relative">
                         <input
-                          type="text"
-                          defaultValue="1,000"
+                          type="number"
+                          value={minBalanceReserve}
+                          onChange={(e) => setMinBalanceReserve(e.target.value)}
                           className="w-full bg-white/5 border border-white/10 rounded-lg py-3 px-4 pr-16 text-white placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all duration-200"
                         />
                         <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-gray-400">QUBIC</span>
@@ -138,44 +186,66 @@ const VaultSettings: React.FC<VaultSettingsProps> = ({ onNavigate }) => {
                       <p className="text-xs text-gray-400 mt-1">Minimum balance to maintain in your vault</p>
                     </div>
 
-                    <button className="w-full py-3 rounded-xl bg-gradient-to-r from-accent-cyan to-primary text-white font-bold hover:shadow-lg hover:shadow-primary/30 transition-all duration-200">
-                      Update Reserve
+                    <div>
+                      <label className="text-sm font-semibold text-gray-400 mb-2 block">Risk Tolerance</label>
+                      <select
+                        value={riskTolerance}
+                        onChange={(e) => setRiskTolerance(e.target.value)}
+                        className="w-full bg-white/5 border border-white/10 rounded-lg py-3 px-4 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all duration-200"
+                      >
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-semibold text-gray-400 mb-2 block">Fee Sensitivity</label>
+                      <select
+                        value={feeSensitivity}
+                        onChange={(e) => setFeeSensitivity(e.target.value)}
+                        className="w-full bg-white/5 border border-white/10 rounded-lg py-3 px-4 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all duration-200"
+                      >
+                        <option value="very_sensitive">Very Sensitive</option>
+                        <option value="sensitive">Sensitive</option>
+                        <option value="moderate">Moderate</option>
+                        <option value="not_sensitive">Not Sensitive</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-semibold text-gray-400 mb-2 block">Investment Goals</label>
+                      <div className="space-y-2">
+                        {['growth', 'income', 'preservation', 'speculation'].map((goal) => (
+                          <label key={goal} className="flex items-center gap-3 p-3 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer transition-all duration-200">
+                            <input
+                              type="checkbox"
+                              checked={investmentGoals.includes(goal)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setInvestmentGoals([...investmentGoals, goal]);
+                                } else {
+                                  setInvestmentGoals(investmentGoals.filter(g => g !== goal));
+                                }
+                              }}
+                              className="size-4 rounded border-white/20 bg-white/5 text-accent-cyan focus:ring-2 focus:ring-primary/50"
+                            />
+                            <span className="text-sm text-white capitalize">{goal}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    <button 
+                      onClick={handleUpdatePreferences}
+                      disabled={isUpdating}
+                      className="w-full py-3 rounded-xl bg-gradient-to-r from-accent-cyan to-primary text-white font-bold hover:shadow-lg hover:shadow-primary/30 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isUpdating ? 'Updating...' : 'Update Reserve'}
                     </button>
                   </div>
                 </div>
               </>
-            )}
-
-            {activeTab === 'assets' && (
-              <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl p-6">
-                <h2 className="text-lg font-bold text-white mb-6">Allowed Assets</h2>
-                
-                <div className="space-y-3">
-                  {assets.map((asset) => (
-                    <div key={asset.symbol} className="flex items-center justify-between p-4 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-all duration-200">
-                      <div className="flex items-center gap-3">
-                        <div className="flex items-center justify-center size-10 rounded-lg bg-white/10">
-                          <span className="material-symbols-outlined text-accent-cyan">currency_bitcoin</span>
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold text-white">{asset.symbol}</p>
-                          <p className="text-xs text-gray-400">{asset.name}</p>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => toggleAsset(asset.symbol)}
-                        className={`relative w-14 h-7 rounded-full transition-colors duration-200 ${
-                          asset.enabled ? 'bg-gradient-to-r from-accent-cyan to-primary' : 'bg-white/10'
-                        }`}
-                      >
-                        <div className={`absolute top-1 left-1 size-5 rounded-full bg-white transition-transform duration-200 ${
-                          asset.enabled ? 'translate-x-7' : 'translate-x-0'
-                        }`} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
             )}
 
             {activeTab === 'security' && (
