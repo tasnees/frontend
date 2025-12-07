@@ -19,75 +19,101 @@ interface TradeHistoryEntry {
     amount: number;
 }
 
-// Generate sample candlestick data
-const generateSampleData = (): CandlestickData[] => {
-    const data: CandlestickData[] = [];
-    let basePrice = 0.000015;
-    const now = Math.floor(Date.now() / 1000);
+interface PriceData {
+    symbol: string;
+    current_price: number;
+    price_change_24h: number;
+    volume_24h: number;
+    high_24h: number;
+    low_24h: number;
+}
 
-    for (let i = 100; i >= 0; i--) {
-        const time = (now - i * 3600) as Time;
-        const open = basePrice + (Math.random() - 0.5) * 0.000002;
-        const high = open + Math.random() * 0.000001;
-        const low = open - Math.random() * 0.000001;
-        const close = low + Math.random() * (high - low);
+const API_BASE_URL = import.meta.env?.VITE_API_URL || 'http://172.105.43.228:8001';
 
-        data.push({ time, open, high, low, close });
-        basePrice = close;
+// Fetch candlestick data from API
+const fetchCandlestickData = async (): Promise<CandlestickData[]> => {
+    try {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch(`${API_BASE_URL}/trading/candlestick?interval=1h&limit=100`, {
+            headers: {
+                ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+            }
+        });
+        if (!response.ok) throw new Error('Failed to fetch candlestick data');
+        const data = await response.json();
+        return data.map((candle: any) => ({
+            time: candle.time as Time,
+            open: candle.open,
+            high: candle.high,
+            low: candle.low,
+            close: candle.close
+        }));
+    } catch (error) {
+        console.error('Error fetching candlestick data:', error);
+        return [];
     }
-
-    return data;
 };
 
-// Generate sample order book
-const generateOrderBook = (): { bids: OrderBookEntry[]; asks: OrderBookEntry[] } => {
-    const basePrice = 0.0000152;
-    const bids: OrderBookEntry[] = [];
-    const asks: OrderBookEntry[] = [];
-
-    let bidTotal = 0;
-    let askTotal = 0;
-
-    for (let i = 0; i < 10; i++) {
-        const bidAmount = Math.floor(Math.random() * 1000000) + 100000;
-        bidTotal += bidAmount;
-        bids.push({
-            price: basePrice - (i + 1) * 0.0000001,
-            amount: bidAmount,
-            total: bidTotal
+// Fetch current price from API
+const fetchCurrentPrice = async (): Promise<PriceData | null> => {
+    try {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch(`${API_BASE_URL}/trading/price`, {
+            headers: {
+                ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+            }
         });
-
-        const askAmount = Math.floor(Math.random() * 1000000) + 100000;
-        askTotal += askAmount;
-        asks.push({
-            price: basePrice + (i + 1) * 0.0000001,
-            amount: askAmount,
-            total: askTotal
-        });
+        if (!response.ok) throw new Error('Failed to fetch price');
+        return await response.json();
+    } catch (error) {
+        console.error('Error fetching price:', error);
+        return null;
     }
-
-    return { bids, asks };
 };
 
-// Generate sample trade history
-const generateTradeHistory = (): TradeHistoryEntry[] => {
-    const trades: TradeHistoryEntry[] = [];
-    const basePrice = 0.0000152;
-
-    for (let i = 0; i < 20; i++) {
-        const now = new Date();
-        now.setMinutes(now.getMinutes() - i);
-
-        trades.push({
-            id: `trade-${i}`,
-            time: now.toLocaleTimeString(),
-            type: Math.random() > 0.5 ? 'buy' : 'sell',
-            price: basePrice + (Math.random() - 0.5) * 0.0000005,
-            amount: Math.floor(Math.random() * 500000) + 10000
+// Fetch order book from API
+const fetchOrderBook = async (): Promise<{ bids: OrderBookEntry[]; asks: OrderBookEntry[] }> => {
+    try {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch(`${API_BASE_URL}/trading/orderbook?depth=20`, {
+            headers: {
+                ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+            }
         });
+        if (!response.ok) throw new Error('Failed to fetch order book');
+        const data = await response.json();
+        return {
+            bids: data.bids || [],
+            asks: data.asks || []
+        };
+    } catch (error) {
+        console.error('Error fetching order book:', error);
+        return { bids: [], asks: [] };
     }
+};
 
-    return trades;
+// Fetch recent trades from API
+const fetchTradeHistory = async (): Promise<TradeHistoryEntry[]> => {
+    try {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch(`${API_BASE_URL}/trading/trades?limit=20`, {
+            headers: {
+                ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+            }
+        });
+        if (!response.ok) throw new Error('Failed to fetch trades');
+        const data = await response.json();
+        return data.map((trade: any) => ({
+            id: trade.id,
+            time: new Date(trade.time).toLocaleTimeString(),
+            type: trade.type,
+            price: trade.price,
+            amount: trade.amount
+        }));
+    } catch (error) {
+        console.error('Error fetching trade history:', error);
+        return [];
+    }
 };
 
 const TradingPage: React.FC<TradingPageProps> = ({ onNavigate }) => {
@@ -95,9 +121,9 @@ const TradingPage: React.FC<TradingPageProps> = ({ onNavigate }) => {
     const chartRef = useRef<IChartApi | null>(null);
     const seriesRef = useRef<any>(null);
 
-    const [orderBook, setOrderBook] = useState(generateOrderBook());
-    const [tradeHistory, setTradeHistory] = useState(generateTradeHistory());
-    const [currentPrice, setCurrentPrice] = useState(0.0000152);
+    const [orderBook, setOrderBook] = useState<{ bids: OrderBookEntry[]; asks: OrderBookEntry[] }>({ bids: [], asks: [] });
+    const [tradeHistory, setTradeHistory] = useState<TradeHistoryEntry[]>([]);
+    const [currentPrice, setCurrentPrice] = useState(0);
     const [priceChange, setPriceChange] = useState(2.45);
     const [volume24h, setVolume24h] = useState(1234567);
 
@@ -155,7 +181,30 @@ const TradingPage: React.FC<TradingPageProps> = ({ onNavigate }) => {
             wickUpColor: '#22c55e',
         });
 
-        candlestickSeries.setData(generateSampleData());
+        // Load initial data
+        const loadData = async () => {
+            const [candleData, priceData, orderBookData, tradesData] = await Promise.all([
+                fetchCandlestickData(),
+                fetchCurrentPrice(),
+                fetchOrderBook(),
+                fetchTradeHistory()
+            ]);
+
+            if (candleData.length > 0) {
+                candlestickSeries.setData(candleData);
+            }
+
+            if (priceData) {
+                setCurrentPrice(priceData.current_price);
+                setPriceChange(priceData.price_change_24h);
+                setVolume24h(priceData.volume_24h);
+            }
+
+            setOrderBook(orderBookData);
+            setTradeHistory(tradesData);
+        };
+
+        loadData();
 
         chartRef.current = chart;
         seriesRef.current = candlestickSeries;
@@ -173,12 +222,23 @@ const TradingPage: React.FC<TradingPageProps> = ({ onNavigate }) => {
         window.addEventListener('resize', handleResize);
         handleResize();
 
-        // Simulate real-time updates
-        const interval = setInterval(() => {
-            setCurrentPrice(prev => prev + (Math.random() - 0.5) * 0.0000001);
-            setPriceChange(prev => prev + (Math.random() - 0.5) * 0.1);
-            setOrderBook(generateOrderBook());
-        }, 3000);
+        // Poll for updates every 5 seconds
+        const interval = setInterval(async () => {
+            const [priceData, orderBookData, tradesData] = await Promise.all([
+                fetchCurrentPrice(),
+                fetchOrderBook(),
+                fetchTradeHistory()
+            ]);
+
+            if (priceData) {
+                setCurrentPrice(priceData.current_price);
+                setPriceChange(priceData.price_change_24h);
+                setVolume24h(priceData.volume_24h);
+            }
+
+            setOrderBook(orderBookData);
+            setTradeHistory(tradesData);
+        }, 5000);
 
         return () => {
             window.removeEventListener('resize', handleResize);
