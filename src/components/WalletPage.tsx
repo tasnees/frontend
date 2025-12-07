@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { walletAPI } from '../services/api';
 
 interface Asset {
   id: string;
@@ -55,9 +54,28 @@ const WalletPage: React.FC<WalletPageProps> = ({ onNavigate }) => {
     setSuccess('');
 
     try {
-      const amountNum = parseFloat(amount);
-      await walletAPI.withdraw(destination, amountNum);
-      setSuccess('Withdrawal request submitted successfully!');
+      const token = localStorage.getItem('access_token');
+      const response = await fetch('http://172.105.43.228:8001/wallet/withdraw', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          amount: parseFloat(amount),
+          destination: destination,
+          asset: 'QUBIC'
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        // Display error detail from response
+        throw new Error(data.detail || `HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      setSuccess(data.message || 'Withdrawal request submitted successfully!');
       setAmount('');
       setDestination('');
     } catch (err: any) {
@@ -331,17 +349,6 @@ const WalletPage: React.FC<WalletPageProps> = ({ onNavigate }) => {
                       </button>
                     </div>
                     <p className="text-xs text-gray-400 mt-1">Available: 125,430.50 QUBIC</p>
-                  </div>
-
-                  <div className="p-4 rounded-lg bg-white/5 border border-white/10">
-                    <div className="flex items-center justify-between text-sm mb-2">
-                      <span className="text-gray-400">Network Fee</span>
-                      <span className="text-white font-semibold">~0.001 QUBIC</span>
-                    </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-400">You'll Receive</span>
-                      <span className="text-white font-semibold">{amount || '0.00'} QUBIC</span>
-                    </div>
                   </div>
 
                   <button 
