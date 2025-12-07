@@ -185,10 +185,10 @@ export const walletAPI = {
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ 
-                amount, 
-                destination, 
-                asset: 'QUBIC' 
+            body: JSON.stringify({
+                amount,
+                destination,
+                asset: 'QUBIC'
             }),
         });
     },
@@ -223,6 +223,14 @@ export const advisorAPI = {
         return apiCall<{ answer: string }>('/advisor/ask', {
             method: 'POST',
             body: JSON.stringify({ question }),
+        });
+    },
+
+    runStream: async (goal: string): Promise<any> => {
+        console.log('Running goal stream:', { goal });
+        return apiCall('/agent/run/stream', {
+            method: 'POST',
+            body: JSON.stringify({ goal }),
         });
     },
 

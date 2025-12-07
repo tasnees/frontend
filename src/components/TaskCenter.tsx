@@ -21,7 +21,11 @@ interface TaskDetails {
 type FilterType = 'all' | 'scheduled' | 'in-progress' | 'completed' | 'failed';
 type ViewType = 'kanban' | 'table';
 
-const TaskCenter: React.FC = () => {
+interface TaskCenterProps {
+  onNavigate?: (page: string) => void;
+}
+
+const TaskCenter: React.FC<TaskCenterProps> = ({ onNavigate }) => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedFilter, setSelectedFilter] = useState<FilterType>('all');
   const [viewType, setViewType] = useState<ViewType>('kanban');
@@ -94,417 +98,364 @@ const TaskCenter: React.FC = () => {
     {
       id: '6',
       title: 'Fetch API Data from Exchange',
-      goal: 'Real-time Price Update',
+      goal: 'Data Synchronization',
       status: 'failed',
-      timestamp: '2024-07-28 14:01',
-      timestampLabel: 'Failed',
+      timestamp: '2024-07-25 08:30',
+      timestampLabel: 'Failed at',
       details: {
-        objective: 'To maintain an up-to-date portfolio valuation, the agent initiated this task to fetch the latest pricing data for all assets from the primary exchange API.',
-        strategy: 'The agent planned to make a series of GET requests to the exchange\'s `/v3/ticker/price` endpoint for each asset pair in the portfolio. Data was to be aggregated and stored locally before triggering a portfolio re-evaluation task.',
-        failureAnalysis: 'The task failed due to a `429 Too Many Requests` error from the API endpoint. This indicates the agent exceeded the exchange\'s rate limit. The retry mechanism also failed as it did not implement an exponential backoff strategy.',
+        objective: 'Synchronize latest market data from cryptocurrency exchange.',
+        strategy: 'Connect to exchange API and retrieve real-time pricing information.',
+        failureAnalysis: 'API rate limit exceeded. Retry scheduled with exponential backoff.',
       }
     },
   ]);
 
-  const getTasksByStatus = (status: string): Task[] => {
-    return tasks.filter(task => task.status === status);
-  };
+  const filteredTasks = tasks.filter((task) => {
+    const matchesSearch = task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      task.goal.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesFilter = selectedFilter === 'all' || task.status === selectedFilter;
+    return matchesSearch && matchesFilter;
+  });
 
-  const getTaskCounts = () => {
-    return {
-      scheduled: tasks.filter(t => t.status === 'scheduled').length,
-      'in-progress': tasks.filter(t => t.status === 'in-progress').length,
-      completed: tasks.filter(t => t.status === 'completed').length,
-      failed: tasks.filter(t => t.status === 'failed').length,
-      active: tasks.filter(t => t.status === 'in-progress' || t.status === 'scheduled').length,
-    };
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'scheduled':
+        return 'bg-yellow-500/20 text-yellow-400';
+      case 'in-progress':
+        return 'bg-blue-500/20 text-blue-400';
+      case 'completed':
+        return 'bg-green-500/20 text-green-400';
+      case 'failed':
+        return 'bg-red-500/20 text-red-400';
+      default:
+        return 'bg-gray-500/20 text-gray-400';
+    }
   };
-
-  const handleTaskClick = (task: Task) => {
-    setSelectedTask(task);
-    setIsPanelOpen(true);
-  };
-
-  const counts = getTaskCounts();
 
   return (
-    <div className="flex h-screen w-full">
-      {/* Sidebar */}
-      <aside className="flex w-64 flex-col border-r border-border-light dark:border-border-dark bg-surface-light dark:bg-surface-dark p-4">
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-3 px-2">
-            <div
-              className="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10"
-              style={{
-                backgroundImage: 'url("https://lh3.googleusercontent.com/aida-public/AB6AXuDX1xBEKWsdmWY-BpDgaA2Pnr4VzbLcphLgoV1wwMEYj0Cdk0phj-fe1Yn2kbgGpjM3u4qCRkXWu7q4DyCRVN0s9ICXUFOF6JYqtdax8GZ3jxUoWyJmC_kz7InuoMl89jRfpCoMH43RBD5cI9dr9HEwBCVVCkWN1-MmcJH_UvNnEXo2t9lIglhimapO4j1KbV8P63xJxOL79Gu8acp6zG69TmjEmymlZBvp1yt0XfApTY2a_x9FixfNpA8tAb0UtH9NNJI5VKKrsLq8")'
-              }}
-            />
-            <div className="flex flex-col">
-              <h1 className="text-text-light-primary dark:text-dark-primary text-base font-bold leading-normal">
-                Qubic AI
-              </h1>
-              <p className="text-text-light-secondary dark:text-dark-secondary text-sm font-normal leading-normal">
-                Financial Agent
-              </p>
+    <div className="flex h-screen w-full bg-gradient-to-br from-[#0a0e1a] via-[#111827] to-[#0f1419] text-white overflow-hidden">
+      {/* Main Content - Full Width */}
+      <main className="flex-1 flex flex-col overflow-hidden">
+        {/* Enhanced Header with Gradient */}
+        <header className="relative bg-gradient-to-r from-primary/20 via-accent-cyan/10 to-primary/20 border-b border-white/10 backdrop-blur-xl">
+          <div className="flex items-center justify-between px-8 py-4">
+            {/* Left: Title & Stats */}
+            <div className="flex items-center gap-6">
+              <div>
+                <h1 className="text-lg font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
+                  Task Center
+                </h1>
+                <div className="flex items-center gap-4 text-xs mt-1">
+                  <span className="text-gray-400">{filteredTasks.length} tasks</span>
+                  <span className="text-gray-400">|</span>
+                  <span className="text-green-400">{filteredTasks.filter(t => t.status === 'completed').length} completed</span>
+                  <span className="text-gray-400">|</span>
+                  <span className="text-blue-400">{filteredTasks.filter(t => t.status === 'in-progress').length} in progress</span>
+                </div>
+              </div>
             </div>
-          </div>
-          <nav className="mt-4 flex flex-col gap-2">
-            <a className="flex items-center gap-3 rounded-lg px-3 py-2 text-text-light-secondary dark:text-dark-secondary hover:bg-primary/20 hover:text-primary">
-              <span className="material-symbols-outlined !text-2xl">dashboard</span>
-              <p className="text-sm font-medium leading-normal">Dashboard</p>
-            </a>
-            <a className="flex items-center gap-3 rounded-lg bg-primary/20 px-3 py-2 text-primary">
-              <span className="material-symbols-outlined !text-2xl" style={{ fontVariationSettings: "'FILL' 1" }}>
-                list_alt
-              </span>
-              <p className="text-sm font-medium leading-normal">Task Center</p>
-            </a>
-            <a className="flex items-center gap-3 rounded-lg px-3 py-2 text-text-light-secondary dark:text-dark-secondary hover:bg-primary/20 hover:text-primary">
-              <span className="material-symbols-outlined !text-2xl">track_changes</span>
-              <p className="text-sm font-medium leading-normal">Goals</p>
-            </a>
-            <a className="flex items-center gap-3 rounded-lg px-3 py-2 text-text-light-secondary dark:text-dark-secondary hover:bg-primary/20 hover:text-primary">
-              <span className="material-symbols-outlined !text-2xl">analytics</span>
-              <p className="text-sm font-medium leading-normal">Analytics</p>
-            </a>
-            <a className="flex items-center gap-3 rounded-lg px-3 py-2 text-text-light-secondary dark:text-dark-secondary hover:bg-primary/20 hover:text-primary">
-              <span className="material-symbols-outlined !text-2xl">settings</span>
-              <p className="text-sm font-medium leading-normal">Settings</p>
-            </a>
-          </nav>
-        </div>
-        <div className="mt-auto flex flex-col gap-1">
-          <a className="flex items-center gap-3 rounded-lg px-3 py-2 text-text-light-secondary dark:text-dark-secondary hover:bg-primary/20 hover:text-primary">
-            <span className="material-symbols-outlined !text-2xl">help_center</span>
-            <p className="text-sm font-medium leading-normal">Help</p>
-          </a>
-          <a className="flex items-center gap-3 rounded-lg px-3 py-2 text-text-light-secondary dark:text-dark-secondary hover:bg-primary/20 hover:text-primary">
-            <span className="material-symbols-outlined !text-2xl">logout</span>
-            <p className="text-sm font-medium leading-normal">Logout</p>
-          </a>
-        </div>
-      </aside>
 
-      {/* Main Content */}
-      <main className="flex flex-1 flex-col overflow-y-auto">
-        {/* Header */}
-        <header className="flex h-16 shrink-0 items-center justify-between whitespace-nowrap border-b border-border-light dark:border-border-dark px-8 bg-surface-light dark:bg-surface-dark/50 backdrop-blur-sm">
-          <div className="flex items-center gap-4 text-text-light-primary dark:text-dark-primary">
-            <h2 className="text-lg font-bold leading-tight">Task Center</h2>
-          </div>
-          <div className="flex flex-1 items-center justify-end gap-4">
-            <label className="relative flex h-10 w-full max-w-sm items-center">
-              <span className="material-symbols-outlined absolute left-3 !text-2xl text-text-light-secondary dark:text-dark-secondary">
-                search
-              </span>
-              <input
-                className="form-input h-full w-full rounded-lg border-none bg-background-light dark:bg-background-dark/80 pl-11 pr-4 text-sm text-text-light-primary dark:text-dark-primary placeholder:text-text-light-secondary placeholder:dark:text-dark-secondary focus:outline-none focus:ring-2 focus:ring-primary/50"
-                placeholder="Search tasks by name or goal..."
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+            {/* Right: Search & Actions */}
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-lg">search</span>
+                <input
+                  className="w-80 bg-white/5 backdrop-blur-xl border border-white/10 rounded-lg py-2.5 pl-10 pr-4 text-white placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all duration-200"
+                  placeholder="Search tasks..."
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+              <button className="flex items-center justify-center h-10 w-10 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-all duration-200 backdrop-blur-sm relative">
+                <span className="material-symbols-outlined text-xl">notifications</span>
+                <span className="absolute top-2 right-2 size-2 rounded-full bg-accent-cyan"></span>
+              </button>
+              <div className="h-8 w-px bg-white/10 mx-2"></div>
+              <div
+                className="bg-center bg-no-repeat aspect-square bg-cover rounded-lg size-10 ring-2 ring-primary/50 cursor-pointer hover:ring-primary transition-all duration-200"
+                style={{
+                  backgroundImage: 'url("https://lh3.googleusercontent.com/aida-public/AB6AXuBx-V6zhOrDRyn_nxKSuvaiHz--YCNmdJNgL-JMuZAD7fHbBA_WBkfu3ZeZMSOdp0xckVE2-CbvZ3OZOXxkmv5rtzGZPz9_Kbfx2DtFM1AuZBgRaTTVWnr59cFSWFGJprKJI-uqU5gYoCNjqUzPQWLaKsyElScOm6sJH5eW1CPAg8mXNoHO7W0GeFvWUG8GQXZGIwWGRO6lwyeVRg1OlIWK1_D4gUGzP2CASxqH82nX3nHlirossJQ83h8pNsymE_mUJtDvivATBtUj")'
+                }}
               />
-            </label>
-            <div className="flex gap-2">
-              <button className="flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-background-light dark:bg-background-dark/80 text-text-light-secondary dark:text-dark-secondary hover:bg-primary/20 hover:text-primary">
-                <span className="material-symbols-outlined !text-2xl">notifications</span>
-              </button>
-              <button className="flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-background-light dark:bg-background-dark/80 text-text-light-secondary dark:text-dark-secondary hover:bg-primary/20 hover:text-primary">
-                <span className="material-symbols-outlined !text-2xl">chat_bubble</span>
-              </button>
             </div>
-            <div
-              className="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10"
-              style={{
-                backgroundImage: 'url("https://lh3.googleusercontent.com/aida-public/AB6AXuDwJ5o1NqYepmLsn0w7WhfRiQHweBYYkldJ8kVMa1MOAbhujwC3eDwkTWuXtTc6LX2BMTiFCIEVJtTaqbk3YbMVw4-VLGWevZEITAhm4K4hcxK1vwxplidj2Sx2oNClodAjIL3oeD8-_OvUfJDkYls511lVwlm7aOSSJZBNKny6DPio0qkUlhw2ecAyjwxAz8UrZNXJWyqlT0pOiTQ7_KQzHGHORX7pywldKwY-tF6gMgbkVdE-HyT7nlhKf0lSWevNJE3nUN8xK9GV")'
-              }}
-            />
+          </div>
+
+          {/* Filter Pills */}
+          <div className="px-8 pb-3 flex items-center gap-3 overflow-x-auto scrollbar-hide">
+            <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider shrink-0">Filter:</span>
+            {(['all', 'scheduled', 'in-progress', 'completed', 'failed'] as FilterType[]).map((filter) => (
+              <button
+                key={filter}
+                onClick={() => setSelectedFilter(filter)}
+                className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all duration-200 shrink-0 ${
+                  selectedFilter === filter
+                    ? 'bg-gradient-to-r from-accent-cyan to-primary text-white shadow-lg shadow-accent-cyan/20'
+                    : 'bg-white/5 text-gray-300 hover:bg-white/10 border border-white/10'
+                }`}
+              >
+                {filter.charAt(0).toUpperCase() + filter.slice(1).replace('-', ' ')}
+              </button>
+            ))}
+            <div className="h-6 w-px bg-white/10 mx-2"></div>
+            <button
+              onClick={() => setViewType(viewType === 'kanban' ? 'table' : 'kanban')}
+              className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 hover:text-white text-xs font-medium transition-all duration-200"
+            >
+              <span className="material-symbols-outlined text-sm">
+                {viewType === 'kanban' ? 'view_kanban' : 'table_rows'}
+              </span>
+              {viewType === 'kanban' ? 'Kanban' : 'Table'}
+            </button>
           </div>
         </header>
 
-        <div className="flex flex-1">
-          {/* Center Content */}
-          <div className="flex flex-1 flex-col p-8">
-            {/* Page Heading */}
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-col gap-2">
-                <p className="text-3xl font-bold leading-tight tracking-tight text-text-light-primary dark:text-dark-primary">
-                  All Tasks
-                </p>
-                <p className="text-text-light-secondary dark:text-dark-secondary text-base font-normal leading-normal">
-                  Track and manage all tasks created or run by your AI agent.
-                </p>
-              </div>
-              <div className="flex items-center gap-4">
-                {/* View Toggle */}
-                <div className="flex h-10 items-center justify-center rounded-lg bg-surface-light dark:bg-surface-dark p-1 border border-border-light dark:border-border-dark">
-                  <button
-                    onClick={() => setViewType('kanban')}
-                    className={`flex h-full cursor-pointer grow items-center justify-center overflow-hidden rounded-md px-4 text-sm font-medium leading-normal ${
-                      viewType === 'kanban'
-                        ? 'bg-background-light dark:bg-background-dark shadow-sm text-text-light-primary dark:text-dark-primary'
-                        : 'text-text-light-secondary dark:text-dark-secondary'
-                    }`}
-                  >
-                    Kanban
-                  </button>
-                  <button
-                    onClick={() => setViewType('table')}
-                    className={`flex h-full cursor-pointer grow items-center justify-center overflow-hidden rounded-md px-4 text-sm font-medium leading-normal ${
-                      viewType === 'table'
-                        ? 'bg-background-light dark:bg-background-dark shadow-sm text-text-light-primary dark:text-dark-primary'
-                        : 'text-text-light-secondary dark:text-dark-secondary'
-                    }`}
-                  >
-                    Table
-                  </button>
-                </div>
-                <button className="flex h-10 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-lg bg-primary px-4 text-sm font-bold text-background-dark">
-                  <span className="material-symbols-outlined !text-xl">add</span>
-                  <span>New Task</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Filter Chips */}
-            <div className="flex gap-3 pt-6 pb-4 overflow-x-auto">
-              <button
-                onClick={() => setSelectedFilter('all')}
-                className={`flex h-9 shrink-0 items-center justify-center gap-x-2 rounded-full px-4 text-sm font-medium leading-normal ${
-                  selectedFilter === 'all'
-                    ? 'border-2 border-primary/50 bg-primary/20 text-primary'
-                    : 'bg-surface-light dark:bg-surface-dark text-text-light-secondary dark:text-dark-secondary hover:bg-primary/20 hover:text-primary'
-                }`}
-              >
-                Active ({counts.active})
-              </button>
-              <button
-                onClick={() => setSelectedFilter('completed')}
-                className={`flex h-9 shrink-0 items-center justify-center gap-x-2 rounded-full px-4 text-sm font-medium leading-normal ${
-                  selectedFilter === 'completed'
-                    ? 'border-2 border-primary/50 bg-primary/20 text-primary'
-                    : 'bg-surface-light dark:bg-surface-dark text-text-light-secondary dark:text-dark-secondary hover:bg-primary/20 hover:text-primary'
-                }`}
-              >
-                Completed ({counts.completed})
-              </button>
-              <button
-                onClick={() => setSelectedFilter('failed')}
-                className={`flex h-9 shrink-0 items-center justify-center gap-x-2 rounded-full px-4 text-sm font-medium leading-normal ${
-                  selectedFilter === 'failed'
-                    ? 'border-2 border-primary/50 bg-primary/20 text-primary'
-                    : 'bg-surface-light dark:bg-surface-dark text-text-light-secondary dark:text-dark-secondary hover:bg-primary/20 hover:text-primary'
-                }`}
-              >
-                Failed ({counts.failed})
-              </button>
-              <button
-                onClick={() => setSelectedFilter('scheduled')}
-                className={`flex h-9 shrink-0 items-center justify-center gap-x-2 rounded-full px-4 text-sm font-medium leading-normal ${
-                  selectedFilter === 'scheduled'
-                    ? 'border-2 border-primary/50 bg-primary/20 text-primary'
-                    : 'bg-surface-light dark:bg-surface-dark text-text-light-secondary dark:text-dark-secondary hover:bg-primary/20 hover:text-primary'
-                }`}
-              >
-                Scheduled ({counts.scheduled})
-              </button>
-            </div>
-
-            {/* Kanban Board */}
-            <div className="grid flex-1 grid-cols-4 gap-6 pt-4">
+        {/* Content Area */}
+        <div className="flex-1 overflow-y-auto px-8 py-6 scrollbar-hide">
+          {viewType === 'kanban' ? (
+            <div className="grid grid-cols-4 gap-6">
               {/* Scheduled Column */}
-              <div className="flex flex-col gap-4">
-                <h3 className="text-base font-semibold text-text-light-secondary dark:text-dark-secondary flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-status-gray"></span>
-                  Scheduled ({getTasksByStatus('scheduled').length})
-                </h3>
-                <div className="flex flex-col gap-4">
-                  {getTasksByStatus('scheduled').map((task) => (
-                    <div
-                      key={task.id}
-                      onClick={() => handleTaskClick(task)}
-                      className="rounded-lg border border-border-light dark:border-border-dark bg-surface-light dark:bg-surface-dark p-4 shadow-sm hover:shadow-lg hover:border-primary/50 transition-all cursor-pointer"
-                    >
-                      <p className="font-semibold text-text-light-primary dark:text-dark-primary">
-                        {task.title}
-                      </p>
-                      <p className="text-sm text-text-light-secondary dark:text-dark-secondary mt-1">
-                        Goal: {task.goal}
-                      </p>
-                      <p className="text-xs text-text-light-secondary dark:text-dark-secondary mt-3">
-                        {task.timestampLabel}: {task.timestamp}
-                      </p>
-                    </div>
-                  ))}
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-2 mb-2">
+                  <div className="size-2 rounded-full bg-yellow-400"></div>
+                  <h3 className="text-sm font-bold text-white">Scheduled</h3>
+                  <span className="ml-auto text-xs text-gray-400">
+                    {filteredTasks.filter(t => t.status === 'scheduled').length}
+                  </span>
                 </div>
+                {filteredTasks.filter(t => t.status === 'scheduled').map((task) => (
+                  <div
+                    key={task.id}
+                    onClick={() => {
+                      setSelectedTask(task);
+                      setIsPanelOpen(true);
+                    }}
+                    className="p-4 rounded-xl bg-white/5 backdrop-blur-xl border border-white/10 hover:border-yellow-400/50 hover:bg-white/10 transition-all duration-200 cursor-pointer group"
+                  >
+                    <h4 className="text-sm font-semibold text-white mb-2 group-hover:text-yellow-400 transition-colors">
+                      {task.title}
+                    </h4>
+                    <p className="text-xs text-gray-400 mb-3">{task.goal}</p>
+                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                      <span className="material-symbols-outlined text-sm">schedule</span>
+                      <span>{task.timestamp}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
 
               {/* In Progress Column */}
-              <div className="flex flex-col gap-4">
-                <h3 className="text-base font-semibold text-text-light-secondary dark:text-dark-secondary flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-status-blue"></span>
-                  In Progress ({getTasksByStatus('in-progress').length})
-                </h3>
-                <div className="flex flex-col gap-4">
-                  {getTasksByStatus('in-progress').map((task) => (
-                    <div
-                      key={task.id}
-                      onClick={() => handleTaskClick(task)}
-                      className="rounded-lg border-2 border-primary/50 bg-primary/10 p-4 shadow-lg transition-all cursor-pointer"
-                    >
-                      <p className="font-semibold text-primary">{task.title}</p>
-                      <p className="text-sm text-text-light-secondary dark:text-dark-secondary mt-1">
-                        Goal: {task.goal}
-                      </p>
-                      <p className="text-xs text-text-light-secondary dark:text-dark-secondary mt-3">
-                        {task.timestampLabel}: {task.timestamp}
-                      </p>
-                    </div>
-                  ))}
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-2 mb-2">
+                  <div className="size-2 rounded-full bg-blue-400 animate-pulse"></div>
+                  <h3 className="text-sm font-bold text-white">In Progress</h3>
+                  <span className="ml-auto text-xs text-gray-400">
+                    {filteredTasks.filter(t => t.status === 'in-progress').length}
+                  </span>
                 </div>
+                {filteredTasks.filter(t => t.status === 'in-progress').map((task) => (
+                  <div
+                    key={task.id}
+                    onClick={() => {
+                      setSelectedTask(task);
+                      setIsPanelOpen(true);
+                    }}
+                    className="p-4 rounded-xl bg-white/5 backdrop-blur-xl border border-white/10 hover:border-blue-400/50 hover:bg-white/10 transition-all duration-200 cursor-pointer group"
+                  >
+                    <h4 className="text-sm font-semibold text-white mb-2 group-hover:text-blue-400 transition-colors">
+                      {task.title}
+                    </h4>
+                    <p className="text-xs text-gray-400 mb-3">{task.goal}</p>
+                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                      <span className="material-symbols-outlined text-sm">hourglass_top</span>
+                      <span>{task.timestamp}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
 
               {/* Completed Column */}
-              <div className="flex flex-col gap-4">
-                <h3 className="text-base font-semibold text-text-light-secondary dark:text-dark-secondary flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-status-green"></span>
-                  Completed ({getTasksByStatus('completed').length})
-                </h3>
-                <div className="flex flex-col gap-4">
-                  {getTasksByStatus('completed').map((task) => (
-                    <div
-                      key={task.id}
-                      onClick={() => handleTaskClick(task)}
-                      className="rounded-lg border border-border-light dark:border-border-dark bg-surface-light dark:bg-surface-dark p-4 shadow-sm hover:shadow-lg hover:border-primary/50 transition-all cursor-pointer"
-                    >
-                      <p className="font-semibold text-text-light-primary dark:text-dark-primary">
-                        {task.title}
-                      </p>
-                      <p className="text-sm text-text-light-secondary dark:text-dark-secondary mt-1">
-                        Goal: {task.goal}
-                      </p>
-                      <p className="text-xs text-text-light-secondary dark:text-dark-secondary mt-3">
-                        {task.timestampLabel}: {task.timestamp}
-                      </p>
-                    </div>
-                  ))}
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-2 mb-2">
+                  <div className="size-2 rounded-full bg-green-400"></div>
+                  <h3 className="text-sm font-bold text-white">Completed</h3>
+                  <span className="ml-auto text-xs text-gray-400">
+                    {filteredTasks.filter(t => t.status === 'completed').length}
+                  </span>
                 </div>
+                {filteredTasks.filter(t => t.status === 'completed').map((task) => (
+                  <div
+                    key={task.id}
+                    onClick={() => {
+                      setSelectedTask(task);
+                      setIsPanelOpen(true);
+                    }}
+                    className="p-4 rounded-xl bg-white/5 backdrop-blur-xl border border-white/10 hover:border-green-400/50 hover:bg-white/10 transition-all duration-200 cursor-pointer group"
+                  >
+                    <h4 className="text-sm font-semibold text-white mb-2 group-hover:text-green-400 transition-colors">
+                      {task.title}
+                    </h4>
+                    <p className="text-xs text-gray-400 mb-3">{task.goal}</p>
+                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                      <span className="material-symbols-outlined text-sm">check_circle</span>
+                      <span>{task.timestamp}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
 
               {/* Failed Column */}
-              <div className="flex flex-col gap-4">
-                <h3 className="text-base font-semibold text-text-light-secondary dark:text-dark-secondary flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-status-red"></span>
-                  Failed ({getTasksByStatus('failed').length})
-                </h3>
-                <div className="flex flex-col gap-4">
-                  {getTasksByStatus('failed').map((task) => (
-                    <div
-                      key={task.id}
-                      onClick={() => handleTaskClick(task)}
-                      className="rounded-lg border border-status-red/50 bg-status-red/10 p-4 shadow-sm hover:shadow-lg hover:border-status-red transition-all cursor-pointer"
-                    >
-                      <p className="font-semibold text-status-red">{task.title}</p>
-                      <p className="text-sm text-text-light-secondary dark:text-dark-secondary mt-1">
-                        Goal: {task.goal}
-                      </p>
-                      <p className="text-xs text-text-light-secondary dark:text-dark-secondary mt-3">
-                        {task.timestampLabel}: {task.timestamp}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Panel */}
-          {isPanelOpen && selectedTask && (
-            <aside className="flex w-[480px] flex-col border-l border-border-light dark:border-border-dark bg-surface-light dark:bg-surface-dark">
-              <div className="flex h-16 shrink-0 items-center justify-between border-b border-border-light dark:border-border-dark px-6">
-                <h3 className="text-lg font-bold">Task Details</h3>
-                <button
-                  onClick={() => setIsPanelOpen(false)}
-                  className="text-text-light-secondary dark:text-dark-secondary hover:text-primary"
-                >
-                  <span className="material-symbols-outlined">close</span>
-                </button>
-              </div>
-              <div className="flex flex-1 flex-col overflow-y-auto p-6">
-                <div className="flex items-start justify-between">
-                  <h4 className="text-xl font-bold text-text-light-primary dark:text-dark-primary">
-                    {selectedTask.title}
-                  </h4>
-                  <span
-                    className={`ml-4 shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                      selectedTask.status === 'failed'
-                        ? 'bg-status-red/20 text-status-red'
-                        : selectedTask.status === 'completed'
-                        ? 'bg-status-green/20 text-status-green'
-                        : selectedTask.status === 'in-progress'
-                        ? 'bg-status-blue/20 text-status-blue'
-                        : 'bg-status-gray/20 text-status-gray'
-                    }`}
-                  >
-                    {selectedTask.status.charAt(0).toUpperCase() + selectedTask.status.slice(1)}
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-2 mb-2">
+                  <div className="size-2 rounded-full bg-red-400"></div>
+                  <h3 className="text-sm font-bold text-white">Failed</h3>
+                  <span className="ml-auto text-xs text-gray-400">
+                    {filteredTasks.filter(t => t.status === 'failed').length}
                   </span>
                 </div>
-                <p className="mt-1 text-sm text-text-light-secondary dark:text-dark-secondary">
-                  Goal: {selectedTask.goal}
-                </p>
-
-                <div className="mt-6 flex border-b border-border-light dark:border-border-dark">
-                  <button className="flex-1 border-b-2 border-primary pb-2 text-center text-sm font-semibold text-primary">
-                    AI Reasoning
-                  </button>
-                  <button className="flex-1 pb-2 text-center text-sm font-medium text-text-light-secondary dark:text-dark-secondary hover:text-primary">
-                    Inputs & Outputs
-                  </button>
-                  <button className="flex-1 pb-2 text-center text-sm font-medium text-text-light-secondary dark:text-dark-secondary hover:text-primary">
-                    Execution Log
-                  </button>
-                </div>
-
-                <div className="mt-6 space-y-4 text-sm text-text-light-primary dark:text-dark-primary leading-relaxed">
-                  {selectedTask.details && (
-                    <>
-                      <p>
-                        <strong className="font-semibold">Objective:</strong>{' '}
-                        {selectedTask.details.objective}
-                      </p>
-                      <p>
-                        <strong className="font-semibold">Strategy:</strong>{' '}
-                        {selectedTask.details.strategy}
-                      </p>
-                      {selectedTask.details.failureAnalysis && (
-                        <p>
-                          <strong className="font-semibold">Failure Analysis:</strong>{' '}
-                          {selectedTask.details.failureAnalysis}
-                        </p>
-                      )}
-                      {selectedTask.details.successMetrics && (
-                        <p>
-                          <strong className="font-semibold">Success Metrics:</strong>{' '}
-                          {selectedTask.details.successMetrics}
-                        </p>
-                      )}
-                    </>
-                  )}
-                </div>
-
-                {selectedTask.status === 'failed' && (
-                  <div className="mt-auto pt-8">
-                    <button className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-lg bg-primary text-base font-bold text-background-dark shadow-lg hover:opacity-90">
-                      <span className="material-symbols-outlined !text-2xl">refresh</span>
-                      <span>Retry Task</span>
-                    </button>
+                {filteredTasks.filter(t => t.status === 'failed').map((task) => (
+                  <div
+                    key={task.id}
+                    onClick={() => {
+                      setSelectedTask(task);
+                      setIsPanelOpen(true);
+                    }}
+                    className="p-4 rounded-xl bg-white/5 backdrop-blur-xl border border-white/10 hover:border-red-400/50 hover:bg-white/10 transition-all duration-200 cursor-pointer group"
+                  >
+                    <h4 className="text-sm font-semibold text-white mb-2 group-hover:text-red-400 transition-colors">
+                      {task.title}
+                    </h4>
+                    <p className="text-xs text-gray-400 mb-3">{task.goal}</p>
+                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                      <span className="material-symbols-outlined text-sm">error</span>
+                      <span>{task.timestamp}</span>
+                    </div>
                   </div>
-                )}
+                ))}
               </div>
-            </aside>
+            </div>
+          ) : (
+            <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl overflow-hidden">
+              <table className="w-full">
+                <thead className="bg-white/5 border-b border-white/10">
+                  <tr>
+                    <th className="text-left px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Task</th>
+                    <th className="text-left px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Goal</th>
+                    <th className="text-left px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Status</th>
+                    <th className="text-left px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Timestamp</th>
+                    <th className="text-right px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10">
+                  {filteredTasks.map((task) => (
+                    <tr key={task.id} className="hover:bg-white/5 transition-colors">
+                      <td className="px-6 py-4">
+                        <p className="text-sm font-medium text-white">{task.title}</p>
+                      </td>
+                      <td className="px-6 py-4">
+                        <p className="text-sm text-gray-400">{task.goal}</p>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(task.status)}`}>
+                          {task.status.charAt(0).toUpperCase() + task.status.slice(1).replace('-', ' ')}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <p className="text-sm text-gray-400">{task.timestamp}</p>
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <button
+                          onClick={() => {
+                            setSelectedTask(task);
+                            setIsPanelOpen(true);
+                          }}
+                          className="text-accent-cyan hover:text-white transition-colors"
+                        >
+                          <span className="material-symbols-outlined">chevron_right</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </main>
+
+      {/* Right Panel */}
+      {isPanelOpen && selectedTask && (
+        <aside className="w-96 bg-white/5 backdrop-blur-xl border-l border-white/10 flex flex-col overflow-hidden animate-slideInRight">
+          {/* Panel Header */}
+          <div className="flex items-center justify-between p-6 border-b border-white/10">
+            <h3 className="text-lg font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
+              Task Details
+            </h3>
+            <button
+              onClick={() => setIsPanelOpen(false)}
+              className="text-gray-400 hover:text-white transition-colors p-1 hover:bg-white/10 rounded-lg"
+            >
+              <span className="material-symbols-outlined">close</span>
+            </button>
+          </div>
+
+          {/* Panel Content */}
+          <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
+            {/* Task Header */}
+            <div className="p-4 rounded-xl bg-gradient-to-br from-primary/20 to-accent-cyan/10 border border-primary/30">
+              <h4 className="text-base font-bold text-white mb-2">{selectedTask.title}</h4>
+              <p className="text-sm text-gray-300 mb-3">{selectedTask.goal}</p>
+              <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(selectedTask.status)}`}>
+                {selectedTask.status.charAt(0).toUpperCase() + selectedTask.status.slice(1).replace('-', ' ')}
+              </span>
+            </div>
+
+            {/* Details */}
+            {selectedTask.details && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-lg bg-white/5">
+                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Objective</p>
+                  <p className="text-sm text-gray-200">{selectedTask.details.objective}</p>
+                </div>
+                <div className="p-4 rounded-lg bg-white/5">
+                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Strategy</p>
+                  <p className="text-sm text-gray-200">{selectedTask.details.strategy}</p>
+                </div>
+                {selectedTask.details.successMetrics && (
+                  <div className="p-4 rounded-lg bg-gradient-to-br from-green-500/10 to-emerald-500/10 border border-green-500/20">
+                    <p className="text-xs font-semibold text-green-400 uppercase tracking-wider mb-2">Success Metrics</p>
+                    <p className="text-sm text-gray-200">{selectedTask.details.successMetrics}</p>
+                  </div>
+                )}
+                {selectedTask.details.failureAnalysis && (
+                  <div className="p-4 rounded-lg bg-gradient-to-br from-red-500/10 to-orange-500/10 border border-red-500/20">
+                    <p className="text-xs font-semibold text-red-400 uppercase tracking-wider mb-2">Failure Analysis</p>
+                    <p className="text-sm text-gray-200">{selectedTask.details.failureAnalysis}</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Timestamp */}
+            <div className="p-4 rounded-lg bg-white/5">
+              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">{selectedTask.timestampLabel}</p>
+              <p className="text-sm text-white">{selectedTask.timestamp}</p>
+            </div>
+          </div>
+
+          {/* Panel Footer */}
+          <div className="p-6 border-t border-white/10 bg-gradient-to-t from-black/20 to-transparent">
+            <div className="flex gap-3">
+              <button className="flex-1 text-center font-bold py-3 px-4 rounded-xl bg-white/5 text-white hover:bg-white/10 border border-white/10 transition-all duration-200">
+                Archive
+              </button>
+              <button className="flex-1 text-center font-bold py-3 px-4 rounded-xl bg-gradient-to-r from-accent-cyan to-primary text-white hover:shadow-lg hover:shadow-primary/30 transition-all duration-200">
+                View Logs
+              </button>
+            </div>
+          </div>
+        </aside>
+      )}
     </div>
   );
 };

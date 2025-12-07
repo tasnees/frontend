@@ -1,13 +1,12 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
+import { clearAuthToken } from '../services/api';
 
 interface Feature {
   icon: string;
   iconColor: string;
-  iconBg: string;
   title: string;
   description: string;
   link: string;
-  hoverShadow: string;
 }
 
 interface IntroductionPageProps {
@@ -15,239 +14,224 @@ interface IntroductionPageProps {
 }
 
 const IntroductionPage: React.FC<IntroductionPageProps> = ({ onNavigate }) => {
-  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
-
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent, card: HTMLDivElement) => {
-      const rect = card.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      card.style.setProperty('--mouse-x', `${x}px`);
-      card.style.setProperty('--mouse-y', `${y}px`);
-    };
-
-    cardRefs.current.forEach((card) => {
-      if (card) {
-        const handler = (e: MouseEvent) => handleMouseMove(e, card);
-        card.addEventListener('mousemove', handler);
-        return () => card.removeEventListener('mousemove', handler);
-      }
-    });
-  }, []);
-
   const features: Feature[] = [
     {
+      icon: 'dashboard',
+      iconColor: 'text-blue-400',
+      title: 'Financial Dashboard',
+      description: 'Monitor your portfolio performance, track transactions, and view AI-driven insights in real-time.',
+      link: 'dashboard'
+    },
+    {
       icon: 'smart_toy',
-      iconColor: 'text-violet',
-      iconBg: 'bg-violet/10',
-      title: 'Autonomous AI Agents',
-      description:
-        'Deploy intelligent agents that monitor markets 24/7, executing trades based on your predefined strategies and real-time data analysis.',
-      link: 'Configure Agents',
-      hoverShadow: 'hover:shadow-violet/10',
+      iconColor: 'text-accent-cyan',
+      title: 'AI Agent Console',
+      description: 'Interact with your AI financial advisor, get market insights, and execute automated strategies.',
+      link: 'agent'
     },
     {
-      icon: 'monitoring',
-      iconColor: 'text-teal',
-      iconBg: 'bg-teal/10',
-      title: 'Portfolio Optimization',
-      description:
-        'Our AI continuously analyzes your asset allocation, providing recommendations to maximize returns and minimize risk based on your profile.',
-      link: 'Analyze Portfolio',
-      hoverShadow: 'hover:shadow-teal/10',
+      icon: 'task_alt',
+      iconColor: 'text-green-400',
+      title: 'Task Center',
+      description: 'Manage and track all AI-generated tasks, from market analysis to trade execution.',
+      link: 'tasks'
     },
     {
-      icon: 'insights',
-      iconColor: 'text-primary',
-      iconBg: 'bg-primary/10',
-      title: 'Predictive Insights',
-      description:
-        'Leverage machine learning models to get ahead of market trends. Receive actionable insights on potential opportunities and emerging risks.',
-      link: 'View Insights',
-      hoverShadow: 'hover:shadow-primary/10',
+      icon: 'approval',
+      iconColor: 'text-yellow-400',
+      title: 'Approvals Center',
+      description: 'Review and approve AI-recommended actions before execution for full control.',
+      link: 'approvals'
     },
+    {
+      icon: 'account_balance_wallet',
+      iconColor: 'text-purple-400',
+      title: 'Wallet Management',
+      description: 'Deposit, withdraw, and manage your cryptocurrency assets with ease.',
+      link: 'wallet'
+    },
+    {
+      icon: 'settings',
+      iconColor: 'text-gray-400',
+      title: 'Vault Settings',
+      description: 'Configure spending limits, asset preferences, and security settings for your vault.',
+      link: 'vault'
+    }
   ];
 
+  const handleLogout = () => {
+    clearAuthToken();
+    if (onNavigate) {
+      onNavigate('login');
+    }
+  };
+
   return (
-    <div className="flex h-screen">
+    <div className="flex h-screen w-full bg-gradient-to-br from-[#0a0e1a] via-[#111827] to-[#0f1419] text-white overflow-hidden">
       {/* Main Content */}
       <main className="flex-1 flex flex-col overflow-hidden">
         {/* Header */}
-        <header className="flex items-center justify-end whitespace-nowrap border-b border-gray-200 dark:border-gray-800 px-8 py-4 bg-background-light dark:bg-background-dark flex-shrink-0">
-          <div className="flex items-center justify-end gap-4">
-            <button className="flex cursor-pointer items-center justify-center rounded-lg h-10 w-10 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700">
-              <span className="material-symbols-outlined text-xl">notifications</span>
-            </button>
-            <div
-              className="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10"
-              style={{
-                backgroundImage:
-                  'url("https://lh3.googleusercontent.com/aida-public/AB6AXuC8t4IVKkzVtHYV4ylENM2IaUl93Z4yHQaxDDhCVdz7T5kFO3628SKjVrsgLexNwD0JqkcnVCg5Mm50Qc2U3CTP41S4WBi_ha1Xpf8ODuSRB2Lo2oyMlF1DWMYErb8KbpC_SQbD55ZRND1EgVh0DGhXZJZQepKaTd5QLS0UNlsy6r5MxW9wNOrzEeRmpEfjFMwde-eZfQOOB6Et_qpEF332gRb3UmZCCBL4kkdaYzdGPKfjB0vLBehnNDtzGdG6lejuPgIA6zzbK0KM")',
-              }}
-            />
+        <header className="relative bg-gradient-to-r from-primary/20 via-accent-cyan/10 to-primary/20 border-b border-white/10 backdrop-blur-xl">
+          <div className="flex items-center justify-between px-8 py-4">
+            {/* Left: Logo & Title */}
+            <div className="flex items-center gap-4">
+              <div className="flex items-center justify-center size-12 rounded-xl bg-gradient-to-br from-accent-cyan to-primary shadow-lg shadow-primary/30">
+                <span className="material-symbols-outlined text-white text-2xl">account_balance</span>
+              </div>
+              <div>
+                <h1 className="text-lg font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
+                  Qubic Financial AI
+                </h1>
+                <p className="text-xs text-gray-400">Your Intelligent Financial Assistant</p>
+              </div>
+            </div>
+
+            {/* Right: User & Logout */}
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => onNavigate && onNavigate('vault')}
+                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 hover:text-white transition-all duration-200"
+              >
+                <span className="material-symbols-outlined text-lg">settings</span>
+                <span className="text-sm font-medium">Settings</span>
+              </button>
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 hover:text-red-300 transition-all duration-200"
+              >
+                <span className="material-symbols-outlined text-lg">logout</span>
+                <span className="text-sm font-medium">Logout</span>
+              </button>
+              <div className="h-8 w-px bg-white/10 mx-2"></div>
+              <div
+                className="bg-center bg-no-repeat aspect-square bg-cover rounded-lg size-10 ring-2 ring-primary/50 cursor-pointer hover:ring-primary transition-all duration-200"
+                style={{
+                  backgroundImage: 'url("https://lh3.googleusercontent.com/aida-public/AB6AXuBx-V6zhOrDRyn_nxKSuvaiHz--YCNmdJNgL-JMuZAD7fHbBA_WBkfu3ZeZMSOdp0xckVE2-CbvZ3OZOXxkmv5rtzGZPz9_Kbfx2DtFM1AuZBgRaTTVWnr59cFSWFGJprKJI-uqU5gYoCNjqUzPQWLaKsyElScOm6sJH5eW1CPAg8mXNoHO7W0GeFvWUG8GQXZGIwWGRO6lwyeVRg1OlIWK1_D4gUGzP2CASxqH82nX3nHlirossJQ83h8pNsymE_mUJtDvivATBtUj")'
+                }}
+              />
+            </div>
           </div>
         </header>
 
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto gradient-bg">
-          <div className="p-8">
-            <div className="max-w-7xl mx-auto space-y-16">
-              {/* Hero Section */}
-              <div className="flex flex-col lg:flex-row items-center justify-center gap-12 text-center lg:text-left min-h-[400px]">
-                <div className="lg:w-1/2 flex flex-col items-center lg:items-start">
-                  <h1 className="text-5xl md:text-6xl font-extrabold text-gray-900 dark:text-white mb-4 leading-tight tracking-tighter">
-                    Welcome to <span className="text-primary">Qubic</span> AI
-                  </h1>
-                  <p className="text-lg text-gray-500 dark:text-gray-400 mb-8 max-w-xl">
-                    Harness the power of artificial intelligence to automate your crypto trading, optimize your
-                    portfolio, and achieve your financial goals with unprecedented precision.
-                  </p>
-                  <div className="flex items-center gap-4">
-                    <button 
-                      onClick={() => onNavigate?.('dashboard')}
-                      className="bg-primary text-white font-semibold py-3 px-6 rounded-lg hover:bg-primary/90 transition-colors"
-                    >
-                      Explore Dashboard
-                    </button>
-                    <button className="text-gray-600 dark:text-gray-300 font-semibold py-3 px-6 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors">
-                      Learn More
-                    </button>
-                  </div>
+        {/* Hero Section */}
+        <div className="flex-1 overflow-y-auto scrollbar-hide">
+          <div className="max-w-7xl mx-auto px-8 py-12">
+            {/* Welcome Banner */}
+            <div className="relative mb-12 p-8 rounded-2xl bg-gradient-to-br from-primary/20 via-accent-cyan/10 to-primary/20 border border-white/10 backdrop-blur-xl overflow-hidden">
+              {/* Animated Background Elements */}
+              <div className="absolute top-0 right-0 size-64 bg-accent-cyan/10 rounded-full blur-3xl animate-pulse"></div>
+              <div className="absolute bottom-0 left-0 size-64 bg-primary/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
+              
+              <div className="relative z-10">
+                <div className="flex items-center gap-3 mb-4">
+                  <span className="material-symbols-outlined text-accent-cyan text-4xl">waving_hand</span>
+                  <h2 className="text-3xl font-bold bg-gradient-to-r from-white via-gray-200 to-gray-400 bg-clip-text text-transparent">
+                    Welcome to Your Financial Command Center
+                  </h2>
                 </div>
-                <div className="lg:w-1/2 flex items-center justify-center relative">
-                  <svg
-                    className="w-full h-auto max-w-lg animate-float-slow"
-                    viewBox="0 0 500 500"
-                    xmlns="http://www.w3.org/2000/svg"
+                <p className="text-lg text-gray-300 mb-6 max-w-3xl">
+                  Harness the power of AI to manage your cryptocurrency portfolio, automate trading strategies, 
+                  and make data-driven financial decisions with confidence.
+                </p>
+                <div className="flex items-center gap-4">
+                  <button
+                    onClick={() => onNavigate && onNavigate('agent')}
+                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-accent-cyan to-primary text-white font-semibold hover:shadow-lg hover:shadow-primary/30 transition-all duration-200"
                   >
-                    <defs>
-                      <linearGradient id="lineGrad" x1="0%" x2="100%" y1="0%" y2="100%">
-                        <stop offset="0%" style={{ stopColor: '#9B5DE5', stopOpacity: 1 }} />
-                        <stop offset="100%" style={{ stopColor: '#00F5D4', stopOpacity: 1 }} />
-                      </linearGradient>
-                      <filter height="200%" id="glow" width="200%" x="-50%" y="-50%">
-                        <feGaussianBlur result="coloredBlur" stdDeviation="5" />
-                        <feMerge>
-                          <feMergeNode in="coloredBlur" />
-                          <feMergeNode in="SourceGraphic" />
-                        </feMerge>
-                      </filter>
-                    </defs>
-                    <circle cx="250" cy="250" fill="url(#lineGrad)" filter="url(#glow)" opacity="0.8" r="50" />
-                    <circle cx="250" cy="250" fill="#101622" opacity="0.5" r="40" />
-                    <path d="M245 240 L255 250 L245 260 Z" fill="#00F5D4" />
-                    <path
-                      d="M 250 200 Q 150 150, 100 250 T 250 300"
-                      fill="none"
-                      opacity="0.6"
-                      stroke="url(#lineGrad)"
-                      strokeWidth="2"
-                    />
-                    <path
-                      d="M 250 200 Q 350 150, 400 250 T 250 300"
-                      fill="none"
-                      opacity="0.6"
-                      stroke="url(#lineGrad)"
-                      strokeWidth="2"
-                    />
-                    <path
-                      d="M 200 250 Q 150 350, 250 400 T 300 250"
-                      fill="none"
-                      opacity="0.6"
-                      stroke="url(#lineGrad)"
-                      strokeWidth="2"
-                    />
-                    <path
-                      d="M 300 250 Q 350 350, 250 400 T 200 250"
-                      fill="none"
-                      opacity="0.6"
-                      stroke="url(#lineGrad)"
-                      strokeWidth="2"
-                    />
-                    <circle cx="150" cy="150" fill="#00F5D4" opacity="0.9" r="10" />
-                    <circle cx="350" cy="150" fill="#9B5DE5" opacity="0.9" r="12" />
-                    <circle cx="120" cy="320" fill="#00F5D4" opacity="0.9" r="8" />
-                    <circle cx="380" cy="320" fill="#9B5DE5" opacity="0.9" r="15" />
-                    <circle cx="250" cy="70" fill="#00F5D4" opacity="0.9" r="9" />
-                    <line opacity="0.3" stroke="#9B5DE5" strokeWidth="1" x1="250" x2="150" y1="250" y2="150" />
-                    <line opacity="0.3" stroke="#00F5D4" strokeWidth="1" x1="250" x2="350" y1="250" y2="150" />
-                    <line opacity="0.3" stroke="#00F5D4" strokeWidth="1" x1="250" x2="120" y1="250" y2="320" />
-                    <line opacity="0.3" stroke="#9B5DE5" strokeWidth="1" x1="250" x2="380" y1="250" y2="320" />
-                    <line opacity="0.2" stroke="white" strokeWidth="0.5" x1="150" x2="350" y1="150" y2="150" />
-                  </svg>
-                </div>
-              </div>
-
-              {/* Features Grid */}
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {features.map((feature, index) => (
-                  <div
-                    key={index}
-                    ref={(el) => { cardRefs.current[index] = el; }}
-                    className={`bg-white/5 dark:bg-card-dark border border-gray-200/5 dark:border-white/10 rounded-xl p-6 flex flex-col card-glow transition-all duration-300 hover:shadow-2xl ${feature.hoverShadow} hover:-translate-y-1`}
+                    <span className="flex items-center gap-2">
+                      <span className="material-symbols-outlined">rocket_launch</span>
+                      Get Started with AI Agent
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => onNavigate && onNavigate('dashboard')}
+                    className="px-6 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold transition-all duration-200"
                   >
-                    <div className={`mb-4 size-12 ${feature.iconBg} flex items-center justify-center rounded-lg`}>
-                      <span className={`material-symbols-outlined text-3xl ${feature.iconColor}`}>
-                        {feature.icon}
-                      </span>
-                    </div>
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{feature.title}</h3>
-                    <p className="text-gray-500 dark:text-gray-400 text-sm leading-relaxed mb-4 flex-grow">
-                      {feature.description}
-                    </p>
-                    <a className="group text-teal font-semibold text-sm flex items-center gap-2" href="#">
-                      {feature.link}{' '}
-                      <span className="material-symbols-outlined transition-transform group-hover:translate-x-1">
-                        arrow_forward
-                      </span>
-                    </a>
-                  </div>
-                ))}
-              </div>
-
-              {/* Dashboard Preview */}
-              <div
-                ref={(el) => { cardRefs.current[3] = el; }}
-                className="bg-white/5 dark:bg-card-dark border border-gray-200/5 dark:border-white/10 rounded-xl p-8 lg:p-12 flex flex-col md:flex-row items-center gap-8 card-glow"
-              >
-                <div className="md:w-1/2">
-                  <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">Visualize Your Success</h2>
-                  <p className="text-gray-500 dark:text-gray-400 mb-6">
-                    Track your performance with our advanced, interactive dashboard. Customize widgets, view historical
-                    data, and see your AI's impact on your portfolio's growth in real-time.
-                  </p>
-                  <button 
-                    onClick={() => onNavigate?.('dashboard')}
-                    className="bg-teal text-background-dark font-semibold py-2 px-5 rounded-lg hover:bg-teal/90 transition-colors"
-                  >
-                    Go to Dashboard
+                    <span className="flex items-center gap-2">
+                      <span className="material-symbols-outlined">dashboard</span>
+                      View Dashboard
+                    </span>
                   </button>
                 </div>
-                <div className="md:w-1/2 w-full">
-                  <div className="aspect-video bg-gradient-to-br from-violet/20 to-teal/20 p-4 rounded-lg border border-white/10">
-                    <div className="w-full h-full flex flex-col gap-2">
-                      <div className="h-1/3 flex gap-2">
-                        <div className="w-2/3 bg-white/5 rounded animate-pulse" />
-                        <div className="w-1/3 bg-white/5 rounded animate-pulse" />
-                      </div>
-                      <div className="h-2/3 bg-white/5 rounded animate-pulse" />
+              </div>
+            </div>
+
+            {/* Features Grid */}
+            <div className="mb-8">
+              <h3 className="text-2xl font-bold text-white mb-2">Explore Features</h3>
+              <p className="text-gray-400 mb-6">Choose a feature to get started</p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-6">
+              {features.map((feature, index) => (
+                <div
+                  key={index}
+                  onClick={() => onNavigate && onNavigate(feature.link)}
+                  className="group relative p-6 rounded-xl bg-white/5 backdrop-blur-xl border border-white/10 hover:border-accent-cyan/50 hover:bg-white/10 transition-all duration-300 cursor-pointer overflow-hidden"
+                >
+                  {/* Hover Glow Effect */}
+                  <div className="absolute inset-0 bg-gradient-to-br from-accent-cyan/0 to-primary/0 group-hover:from-accent-cyan/10 group-hover:to-primary/10 transition-all duration-300"></div>
+                  
+                  <div className="relative z-10">
+                    {/* Icon */}
+                    <div className={`flex items-center justify-center size-14 rounded-xl bg-white/5 ${feature.iconColor} mb-4 group-hover:scale-110 transition-transform duration-300`}>
+                      <span className="material-symbols-outlined text-3xl">{feature.icon}</span>
+                    </div>
+
+                    {/* Content */}
+                    <h4 className="text-lg font-bold text-white mb-2 group-hover:text-accent-cyan transition-colors">
+                      {feature.title}
+                    </h4>
+                    <p className="text-sm text-gray-400 leading-relaxed mb-4">
+                      {feature.description}
+                    </p>
+
+                    {/* Arrow */}
+                    <div className="flex items-center gap-2 text-accent-cyan opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                      <span className="text-sm font-semibold">Explore</span>
+                      <span className="material-symbols-outlined text-lg">arrow_forward</span>
                     </div>
                   </div>
                 </div>
+              ))}
+            </div>
+
+            {/* Quick Stats */}
+            <div className="mt-12 grid grid-cols-4 gap-6">
+              <div className="p-6 rounded-xl bg-gradient-to-br from-blue-500/10 to-cyan-500/10 border border-blue-500/20">
+                <div className="flex items-center gap-3 mb-2">
+                  <span className="material-symbols-outlined text-blue-400 text-2xl">speed</span>
+                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Performance</span>
+                </div>
+                <p className="text-2xl font-bold text-white">99.9%</p>
+                <p className="text-xs text-gray-400 mt-1">Uptime</p>
               </div>
 
-              {/* CTA Section */}
-              <div className="text-center py-12">
-                <h2 className="text-3xl font-extrabold text-gray-900 dark:text-white mb-3">
-                  Ready to Elevate Your Financial Strategy?
-                </h2>
-                <p className="text-gray-500 dark:text-gray-400 max-w-2xl mx-auto mb-8">
-                  Join thousands of users who are transforming their financial future with Qubic Coin AI. Get started
-                  in minutes and unlock the full potential of your assets.
-                </p>
-                <button className="bg-violet text-white font-bold py-3 px-8 rounded-lg hover:bg-violet/90 transition-colors shadow-lg shadow-violet/20">
-                  Create Your First AI Agent
-                </button>
+              <div className="p-6 rounded-xl bg-gradient-to-br from-green-500/10 to-emerald-500/10 border border-green-500/20">
+                <div className="flex items-center gap-3 mb-2">
+                  <span className="material-symbols-outlined text-green-400 text-2xl">security</span>
+                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Security</span>
+                </div>
+                <p className="text-2xl font-bold text-white">Bank-Grade</p>
+                <p className="text-xs text-gray-400 mt-1">Encryption</p>
+              </div>
+
+              <div className="p-6 rounded-xl bg-gradient-to-br from-purple-500/10 to-pink-500/10 border border-purple-500/20">
+                <div className="flex items-center gap-3 mb-2">
+                  <span className="material-symbols-outlined text-purple-400 text-2xl">psychology</span>
+                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">AI Powered</span>
+                </div>
+                <p className="text-2xl font-bold text-white">24/7</p>
+                <p className="text-xs text-gray-400 mt-1">Active Monitoring</p>
+              </div>
+
+              <div className="p-6 rounded-xl bg-gradient-to-br from-yellow-500/10 to-orange-500/10 border border-yellow-500/20">
+                <div className="flex items-center gap-3 mb-2">
+                  <span className="material-symbols-outlined text-yellow-400 text-2xl">support_agent</span>
+                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Support</span>
+                </div>
+                <p className="text-2xl font-bold text-white">Instant</p>
+                <p className="text-xs text-gray-400 mt-1">AI Assistance</p>
               </div>
             </div>
           </div>
