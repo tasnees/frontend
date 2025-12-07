@@ -181,13 +181,16 @@ const VoiceAssistant: React.FC = () => {
 
             abortControllerRef.current = new AbortController();
 
-            const fetchResponse = await fetch(`${API_BASE_URL}/agent/run/stream`, {
+            const fetchResponse = await fetch(`${API_BASE_URL}/chat`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     ...(token ? { 'Authorization': `Bearer ${token}` } : {})
                 },
-                body: JSON.stringify({ goal }),
+                body: JSON.stringify({
+                    message: goal,
+                    stream: true
+                }),
                 signal: abortControllerRef.current.signal
             });
 
@@ -200,69 +203,106 @@ const VoiceAssistant: React.FC = () => {
             const reader = fetchResponse.body?.getReader();
             const decoder = new TextDecoder();
             let buffer = '';
-            let displayContent = '🚀 Starting goal execution...\n\n';
+            let displayContent = '🚀 Processing your request...\n\n';
 
             if (reader) {
                 while (true) {
                     const { done, value } = await reader.read();
-
                     if (done) break;
 
                     buffer += decoder.decode(value, { stream: true });
 
-                    // Process complete SSE events
+                    // Try to parse buffer as complete JSON first (for non-streaming question responses)
+                    if (buffer.trim().startsWith('{') && buffer.trim().endsWith('}')) {
+                        try {
+                            const data = JSON.parse(buffer.trim());
+
+                            if (data.type === 'question' && data.advice) {
+                                displayContent = data.advice;
+                            } else if (data.advice || data.response) {
+                                displayContent = data.advice || data.response;
+                            }
+
+                            setResponse(displayContent);
+                            buffer = '';
+                            continue;
+                        } catch (e) {
+                            // Not complete JSON yet, continue reading
+                        }
+                    }
+
+                    // Process SSE format (for action responses)
                     const lines = buffer.split('\n');
                     buffer = lines.pop() || '';
 
                     for (const line of lines) {
-                        if (line.startsWith('data:')) {
+                        // Try to parse as JSON directly (for question responses)
+                        if (line.trim().startsWith('{')) {
+                            try {
+                                const data = JSON.parse(line.trim());
+
+                                if (data.type === 'question' && data.advice) {
+                                    displayContent = data.advice;
+                                } else if (data.advice || data.response) {
+                                    displayContent = data.advice || data.response;
+                                }
+
+                                setResponse(displayContent);
+                            } catch (e) {
+                                // Ignore parse errors
+                            }
+                        }
+                        // SSE format (for action responses)
+                        else if (line.startsWith('data:')) {
                             try {
                                 const data = JSON.parse(line.substring(5).trim());
 
-                                // Format different event types
-                                if (data.goal && data.task_id) {
-                                    displayContent += `📋 Task Started\nGoal: ${data.goal}\nTask ID: ${data.task_id}\n\n`;
-                                } else if (data.message && data.message.includes('planning started')) {
-                                    displayContent += `🧠 Planning Phase\nCoordinating ${data.agents?.length || 0} AI agents...\n\n`;
-                                } else if (data.message && data.message.includes('Planning completed')) {
-                                    displayContent += `✅ Planning Complete\n${data.total_steps} steps identified\n\n`;
-                                } else if (data.step && data.description && data.type) {
-                                    const stepNum = data.step;
-                                    const total = data.total;
-                                    const stepType = data.type.replace('StepType.', '').replace('_', ' ').toLowerCase();
-                                    displayContent += `⚙️ Step ${stepNum}/${total} - ${stepType}\n`;
+                                // Planning completed
+                                if (data.message && data.total_steps) {
+                                    displayContent += `📋 ${data.message}\n\n`;
+                                }
+                                // Step execution
+                                else if (data.step && data.total) {
                                     if (data.description) {
-                                        displayContent += `${data.description}\n`;
+                                        displayContent += `\n🔄 Step ${data.step}/${data.total}: ${data.description}\n`;
+                                    } else if (data.type) {
+                                        displayContent += `\n🔄 Step ${data.step}/${data.total}: ${data.type}\n`;
                                     }
-                                    displayContent += '\n';
-                                } else if (data.step && data.status === 'StepStatus.COMPLETED') {
-                                    displayContent += `✓ Step ${data.step} completed\n`;
+                                }
+                                // Step completed
+                                else if (data.step && data.status) {
+                                    if (data.status.includes('COMPLETED')) {
+                                        displayContent += `✅ Step ${data.step} completed\n`;
 
-                                    if (data.result) {
-                                        try {
-                                            const result = typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
-                                            if (result.summary) {
-                                                displayContent += `📝 ${result.summary}\n`;
+                                        if (data.result) {
+                                            try {
+                                                const result = typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
+                                                if (result.error) {
+                                                    displayContent += `   ⚠️ ${result.error}\n`;
+                                                } else if (result.summary) {
+                                                    displayContent += `\n📝 Summary:\n${result.summary}\n`;
+                                                }
+                                            } catch (e) {
+                                                // Ignore parse errors
                                             }
-                                        } catch (e) {
-                                            // Ignore parsing errors
                                         }
                                     }
-                                    displayContent += '\n';
-                                } else if (data.status === 'TaskStatus.COMPLETED') {
-                                    displayContent += `\n🎉 Task Completed Successfully!\n`;
                                 }
+                                // Task completed
+                                else if (data.status && data.status.includes('COMPLETED') && data.task_id) {
+                                    displayContent += `\n🎉 Task Completed!\nTask ID: ${data.task_id}\n`;
+                                }
+
+                                setResponse(displayContent);
                             } catch (e) {
                                 // Ignore JSON parsing errors
                             }
                         }
                     }
-
-                    setResponse(displayContent);
                 }
 
-                if (!displayContent || displayContent === '🚀 Starting goal execution...\n\n') {
-                    setResponse('✅ Goal execution completed.');
+                if (!displayContent || displayContent === '🚀 Processing your request...\n\n') {
+                    setResponse('✅ Request completed.');
                 }
             }
 

@@ -41,8 +41,9 @@ const ApprovalsCenter: React.FC<ApprovalsCenterProps> = ({ onNavigate }) => {
 
     try {
       const token = localStorage.getItem('access_token');
-      
-      const response = await fetch('http://172.105.43.228:8001/approvals/history?limit=50', {
+      const API_BASE_URL = import.meta.env?.VITE_API_URL || 'http://172.105.43.228:8001';
+
+      const response = await fetch(`${API_BASE_URL}/approvals/history?limit=50`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -56,12 +57,101 @@ const ApprovalsCenter: React.FC<ApprovalsCenterProps> = ({ onNavigate }) => {
       }
 
       const data = await response.json();
-      setApprovals(Array.isArray(data) ? data : []);
+
+      // Extract approvals array from response
+      const approvalsData = data.approvals || (Array.isArray(data) ? data : []);
+
+      // Map backend format to frontend format
+      const mappedApprovals: Approval[] = approvalsData.map((item: any) => ({
+        id: item.id,
+        type: item.action === 'swap' ? 'trade' : (item.action === 'withdraw' ? 'withdrawal' : 'strategy'),
+        title: item.description || `${item.action} ${item.amount} ${item.asset}`,
+        description: item.description || '',
+        amount: item.amount?.toString(),
+        asset: item.asset,
+        risk: 'medium', // Default, could be calculated based on amount
+        confidence: 85, // Default, could come from backend
+        timestamp: new Date(item.created_at).toLocaleString(),
+        status: item.status === 'auto_approved' ? 'approved' : (item.status === 'rejected' ? 'rejected' : 'pending'),
+        details: {
+          estimatedValue: item.amount ? `${item.amount} ${item.asset}` : undefined,
+        }
+      }));
+
+      setApprovals(mappedApprovals);
     } catch (err: any) {
       setError(err.message || 'Failed to fetch approvals');
       setApprovals([]);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleApprove = async (approvalId: string) => {
+    try {
+      const token = localStorage.getItem('access_token');
+      const API_BASE_URL = import.meta.env?.VITE_API_URL || 'http://172.105.43.228:8001';
+
+      const response = await fetch(`${API_BASE_URL}/approvals/approve/${approvalId}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        }
+      });
+
+      if (response.status === 404) {
+        setError('Approval not found, already processed, or expired (>24 hours old)');
+        setIsPanelOpen(false);
+        setSelectedApproval(null);
+        await fetchApprovals();
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(`Failed to approve: ${response.status}`);
+      }
+
+      // Success - refresh approvals list
+      await fetchApprovals();
+      setIsPanelOpen(false);
+      setSelectedApproval(null);
+    } catch (err: any) {
+      setError(err.message || 'Failed to approve');
+    }
+  };
+
+  const handleReject = async (approvalId: string) => {
+    try {
+      const token = localStorage.getItem('access_token');
+      const API_BASE_URL = import.meta.env?.VITE_API_URL || 'http://172.105.43.228:8001';
+
+      const response = await fetch(`${API_BASE_URL}/approvals/reject/${approvalId}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        }
+      });
+
+      if (response.status === 404) {
+        setError('Approval not found, already processed, or expired (>24 hours old)');
+        setIsPanelOpen(false);
+        setSelectedApproval(null);
+        await fetchApprovals();
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(`Failed to reject: ${response.status}`);
+      }
+
+      // Refresh approvals list
+      await fetchApprovals();
+      setIsPanelOpen(false);
+      setSelectedApproval(null);
+    } catch (err: any) {
+      setError(err.message || 'Failed to reject');
     }
   };
 
@@ -161,11 +251,10 @@ const ApprovalsCenter: React.FC<ApprovalsCenterProps> = ({ onNavigate }) => {
               <button
                 key={filter}
                 onClick={() => setSelectedFilter(filter)}
-                className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all duration-200 shrink-0 ${
-                  selectedFilter === filter
-                    ? 'bg-gradient-to-r from-accent-cyan to-primary text-white shadow-lg shadow-accent-cyan/20'
-                    : 'bg-white/5 text-gray-300 hover:bg-white/10 border border-white/10'
-                }`}
+                className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all duration-200 shrink-0 ${selectedFilter === filter
+                  ? 'bg-gradient-to-r from-accent-cyan to-primary text-white shadow-lg shadow-accent-cyan/20'
+                  : 'bg-white/5 text-gray-300 hover:bg-white/10 border border-white/10'
+                  }`}
               >
                 {filter.charAt(0).toUpperCase() + filter.slice(1)}
               </button>
@@ -356,10 +445,16 @@ const ApprovalsCenter: React.FC<ApprovalsCenterProps> = ({ onNavigate }) => {
           {selectedApproval.status === 'pending' && (
             <div className="p-6 border-t border-white/10 bg-gradient-to-t from-black/20 to-transparent">
               <div className="flex gap-3">
-                <button className="flex-1 text-center font-bold py-3 px-4 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 transition-all duration-200">
+                <button
+                  onClick={() => handleReject(selectedApproval.id)}
+                  className="flex-1 text-center font-bold py-3 px-4 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 transition-all duration-200"
+                >
                   Reject
                 </button>
-                <button className="flex-1 text-center font-bold py-3 px-4 rounded-xl bg-gradient-to-r from-accent-cyan to-primary text-white hover:shadow-lg hover:shadow-primary/30 transition-all duration-200">
+                <button
+                  onClick={() => handleApprove(selectedApproval.id)}
+                  className="flex-1 text-center font-bold py-3 px-4 rounded-xl bg-gradient-to-r from-accent-cyan to-primary text-white hover:shadow-lg hover:shadow-primary/30 transition-all duration-200"
+                >
                   Approve
                 </button>
               </div>

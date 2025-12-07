@@ -8,9 +8,11 @@ import TaskCenter from './components/TaskCenter'
 import ApprovalsCenter from './components/ApprovalsCenter'
 import VaultSettings from './components/VaultSettings'
 import WalletPage from './components/WalletPage'
+import TradingPage from './components/TradingPage'
+import ChatBox from './components/ChatBox'
 import VoiceAssistant from './components/VoiceAssistant'
 
-type Page = 'login' | 'signup' | 'intro' | 'dashboard' | 'agent-console' | 'task-center' | 'approvals' | 'vault-settings' | 'wallet';
+type Page = 'login' | 'signup' | 'intro' | 'dashboard' | 'agent-console' | 'task-center' | 'approvals' | 'vault-settings' | 'wallet' | 'trading';
 
 function App() {
   const [currentPage, setCurrentPage] = useState<Page>('login');
@@ -93,6 +95,18 @@ function App() {
             </span>
           </button>
           <button
+            onClick={() => setCurrentPage('trading')}
+            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${currentPage === 'trading'
+              ? 'bg-primary text-white'
+              : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+              }`}
+          >
+            <span className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-base">candlestick_chart</span>
+              Trading
+            </span>
+          </button>
+          <button
             onClick={() => setCurrentPage('wallet')}
             className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${currentPage === 'wallet'
               ? 'bg-primary text-white'
@@ -126,9 +140,15 @@ function App() {
       {currentPage === 'approvals' && <ApprovalsCenter onNavigate={(page) => setCurrentPage(page as Page)} />}
       {currentPage === 'vault-settings' && <VaultSettings onNavigate={(page) => setCurrentPage(page as Page)} />}
       {currentPage === 'wallet' && <WalletPage onNavigate={(page) => setCurrentPage(page as Page)} />}
+      {currentPage === 'trading' && <TradingPage onNavigate={(page) => setCurrentPage(page as Page)} />}
 
-      {/* Voice Assistant - visible on all authenticated pages */}
-      {currentPage !== 'login' && currentPage !== 'signup' && <VoiceAssistant />}
+      {/* Chat Box and Voice Assistant - visible on all authenticated pages */}
+      {currentPage !== 'login' && currentPage !== 'signup' && (
+        <>
+          <ChatBox />
+          <VoiceAssistant />
+        </>
+      )}
     </div>
   );
 }
