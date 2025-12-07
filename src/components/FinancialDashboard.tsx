@@ -3,13 +3,13 @@ import React, { useState } from 'react';
 // Types
 interface Transaction {
   id: string;
-  type: 'deposit' | 'withdrawal' | 'buy' | 'sell';
-  title: string;
-  amount: string;
-  amountDetail: string;
-  status: 'completed' | 'pending' | 'failed';
-  date: string;
-  icon: string;
+  kind: 'DEPOSIT' | 'WITHDRAWAL';
+  amount: number;
+  asset: string;
+  description: string;
+  tx_id: string;
+  created_at: string;
+  meta: any;
 }
 
 interface AgentActivity {
@@ -44,6 +44,9 @@ interface FinancialDashboardProps {
 const FinancialDashboard: React.FC<FinancialDashboardProps> = ({ onNavigate }) => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
 
   const [stats] = useState<Stats>({
     totalBalance: '$125,430.50',
@@ -53,48 +56,39 @@ const FinancialDashboard: React.FC<FinancialDashboardProps> = ({ onNavigate }) =
     activeAlerts: 3
   });
 
-  const [transactions] = useState<Transaction[]>([
-    {
-      id: '1',
-      type: 'deposit',
-      title: 'Deposit from Bank',
-      amount: '+$5,000.00',
-      amountDetail: 'USD',
-      status: 'completed',
-      date: '2024-07-28 14:30',
-      icon: 'account_balance'
-    },
-    {
-      id: '2',
-      type: 'buy',
-      title: 'Buy QUBIC',
-      amount: '-$2,500.00',
-      amountDetail: '10,000 QBC',
-      status: 'completed',
-      date: '2024-07-27 09:15',
-      icon: 'shopping_cart'
-    },
-    {
-      id: '3',
-      type: 'sell',
-      title: 'Sell BTC',
-      amount: '+$8,750.00',
-      amountDetail: '0.125 BTC',
-      status: 'completed',
-      date: '2024-07-26 16:45',
-      icon: 'sell'
-    },
-    {
-      id: '4',
-      type: 'withdrawal',
-      title: 'Withdrawal to Wallet',
-      amount: '-$3,200.00',
-      amountDetail: 'USD',
-      status: 'pending',
-      date: '2024-07-25 11:20',
-      icon: 'account_balance_wallet'
-    },
-  ]);
+  // Fetch transactions on component mount
+  React.useEffect(() => {
+    fetchTransactions();
+  }, []);
+
+  const fetchTransactions = async () => {
+    setIsLoading(true);
+    setError('');
+
+    try {
+      const token = localStorage.getItem('access_token');
+      const response = await fetch('http://172.105.43.228:8001/wallet/history?limit=50&offset=0', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        }
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || `HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      setTransactions(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      setError(err.message || 'Failed to fetch transactions');
+      setTransactions([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const [agentActivities] = useState<AgentActivity[]>([
     {
@@ -181,19 +175,25 @@ const FinancialDashboard: React.FC<FinancialDashboardProps> = ({ onNavigate }) =
     }
   };
 
-  const getTransactionIcon = (type: string) => {
-    switch (type) {
-      case 'deposit':
+  const getTransactionIcon = (kind: string) => {
+    switch (kind) {
+      case 'DEPOSIT':
         return 'text-green-400';
-      case 'withdrawal':
+      case 'WITHDRAWAL':
         return 'text-red-400';
-      case 'buy':
-        return 'text-blue-400';
-      case 'sell':
-        return 'text-purple-400';
       default:
         return 'text-gray-400';
     }
+  };
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
   };
 
   return (
@@ -295,28 +295,51 @@ const FinancialDashboard: React.FC<FinancialDashboardProps> = ({ onNavigate }) =
                   <button className="text-xs text-accent-cyan hover:text-white transition-colors">View All</button>
                 </div>
                 <div className="space-y-3">
-                  {transactions.map((transaction) => (
+                  {isLoading && (
+                    <div className="flex items-center justify-center py-8">
+                      <div className="flex items-center gap-3">
+                        <div className="size-6 border-4 border-accent-cyan/30 border-t-accent-cyan rounded-full animate-spin"></div>
+                        <p className="text-gray-400 text-sm">Loading transactions...</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {error && (
+                    <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20">
+                      <p className="text-sm text-red-400">{error}</p>
+                    </div>
+                  )}
+
+                  {!isLoading && !error && transactions.length === 0 && (
+                    <div className="flex flex-col items-center justify-center py-8">
+                      <span className="material-symbols-outlined text-gray-600 text-4xl mb-2">receipt_long</span>
+                      <p className="text-gray-400 text-sm">No transactions found</p>
+                    </div>
+                  )}
+
+                  {!isLoading && transactions.map((transaction) => (
                     <div
                       key={transaction.id}
                       onClick={() => setSelectedTransaction(transaction)}
                       className="flex items-center gap-4 p-4 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-accent-cyan/50 transition-all duration-200 cursor-pointer group"
                     >
-                      <div className={`flex items-center justify-center size-12 rounded-xl bg-white/5 ${getTransactionIcon(transaction.type)}`}>
-                        <span className="material-symbols-outlined text-2xl">{transaction.icon}</span>
+                      <div className={`flex items-center justify-center size-12 rounded-xl bg-white/5 ${getTransactionIcon(transaction.kind)}`}>
+                        <span className="material-symbols-outlined text-2xl">
+                          {transaction.kind === 'DEPOSIT' ? 'arrow_downward' : 'arrow_upward'}
+                        </span>
                       </div>
                       <div className="flex-1">
-                        <p className="text-sm font-semibold text-white group-hover:text-accent-cyan transition-colors">{transaction.title}</p>
-                        <p className="text-xs text-gray-400">{transaction.date}</p>
+                        <p className="text-sm font-semibold text-white group-hover:text-accent-cyan transition-colors">{transaction.description}</p>
+                        <p className="text-xs text-gray-400">{formatDate(transaction.created_at)}</p>
                       </div>
                       <div className="text-right">
-                        <p className={`text-sm font-bold ${transaction.amount.startsWith('+') ? 'text-green-400' : 'text-red-400'}`}>
-                          {transaction.amount}
+                        <p className={`text-sm font-bold ${transaction.kind === 'DEPOSIT' ? 'text-green-400' : 'text-red-400'}`}>
+                          {transaction.kind === 'DEPOSIT' ? '+' : '-'}{transaction.amount} {transaction.asset}
                         </p>
-                        <p className="text-xs text-gray-400">{transaction.amountDetail}</p>
+                        <p className="text-xs text-gray-400 truncate max-w-32" title={transaction.tx_id}>
+                          {transaction.tx_id.substring(0, 12)}...
+                        </p>
                       </div>
-                      <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(transaction.status)}`}>
-                        {transaction.status}
-                      </span>
                     </div>
                   ))}
                 </div>
@@ -400,31 +423,32 @@ const FinancialDashboard: React.FC<FinancialDashboardProps> = ({ onNavigate }) =
           <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
             {/* Transaction Header */}
             <div className="p-4 rounded-xl bg-gradient-to-br from-primary/20 to-accent-cyan/10 border border-primary/30">
-              <div className={`flex items-center justify-center size-16 rounded-xl bg-white/10 ${getTransactionIcon(selectedTransaction.type)} mx-auto mb-4`}>
-                <span className="material-symbols-outlined text-3xl">{selectedTransaction.icon}</span>
+              <div className={`flex items-center justify-center size-16 rounded-xl bg-white/10 ${getTransactionIcon(selectedTransaction.kind)} mx-auto mb-4`}>
+                <span className="material-symbols-outlined text-3xl">
+                  {selectedTransaction.kind === 'DEPOSIT' ? 'arrow_downward' : 'arrow_upward'}
+                </span>
               </div>
-              <h4 className="text-base font-bold text-white text-center mb-2">{selectedTransaction.title}</h4>
-              <p className={`text-2xl font-bold text-center ${selectedTransaction.amount.startsWith('+') ? 'text-green-400' : 'text-red-400'}`}>
-                {selectedTransaction.amount}
+              <h4 className="text-base font-bold text-white text-center mb-2">{selectedTransaction.description}</h4>
+              <p className={`text-2xl font-bold text-center ${selectedTransaction.kind === 'DEPOSIT' ? 'text-green-400' : 'text-red-400'}`}>
+                {selectedTransaction.kind === 'DEPOSIT' ? '+' : '-'}{selectedTransaction.amount} {selectedTransaction.asset}
               </p>
-              <p className="text-sm text-gray-300 text-center mt-1">{selectedTransaction.amountDetail}</p>
             </div>
 
             {/* Details */}
             <div className="space-y-4">
               <div className="p-4 rounded-lg bg-white/5">
-                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Status</p>
-                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(selectedTransaction.status)}`}>
-                  {selectedTransaction.status.charAt(0).toUpperCase() + selectedTransaction.status.slice(1)}
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Type</p>
+                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${selectedTransaction.kind === 'DEPOSIT' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                  {selectedTransaction.kind}
                 </span>
               </div>
               <div className="p-4 rounded-lg bg-white/5">
                 <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Date & Time</p>
-                <p className="text-sm text-white">{selectedTransaction.date}</p>
+                <p className="text-sm text-white">{formatDate(selectedTransaction.created_at)}</p>
               </div>
               <div className="p-4 rounded-lg bg-white/5">
                 <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Transaction ID</p>
-                <p className="text-sm text-white font-mono">{selectedTransaction.id}</p>
+                <p className="text-sm text-white font-mono break-all">{selectedTransaction.tx_id}</p>
               </div>
             </div>
           </div>

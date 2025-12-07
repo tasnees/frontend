@@ -3,22 +3,15 @@ import React, { useState } from 'react';
 // Types
 interface Task {
   id: string;
-  title: string;
   goal: string;
-  status: 'scheduled' | 'in-progress' | 'completed' | 'failed';
-  timestamp: string;
-  timestampLabel: string;
-  details?: TaskDetails;
+  status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+  steps: any[];
+  created_at: string;
+  updated_at: string;
+  logs: string[];
 }
 
-interface TaskDetails {
-  objective: string;
-  strategy: string;
-  failureAnalysis?: string;
-  successMetrics?: string;
-}
-
-type FilterType = 'all' | 'scheduled' | 'in-progress' | 'completed' | 'failed';
+type FilterType = 'all' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
 type ViewType = 'kanban' | 'table';
 
 interface TaskCenterProps {
@@ -31,147 +24,141 @@ const TaskCenter: React.FC<TaskCenterProps> = ({ onNavigate }) => {
   const [viewType, setViewType] = useState<ViewType>('kanban');
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [isPanelOpen, setIsPanelOpen] = useState<boolean>(false);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
 
-  const [tasks] = useState<Task[]>([
-    {
-      id: '1',
-      title: 'Analyze Q4 Market Trends',
-      goal: 'Identify Growth Sectors',
-      status: 'scheduled',
-      timestamp: '2024-10-01 09:00',
-      timestampLabel: 'Scheduled for',
-      details: {
-        objective: 'Analyze market trends for Q4 to identify potential growth sectors.',
-        strategy: 'Utilize historical data and ML models to predict sector performance.',
+  // Fetch tasks on component mount
+  React.useEffect(() => {
+    fetchTasks();
+  }, []);
+
+  const fetchTasks = async () => {
+    setIsLoading(true);
+    setError('');
+
+    try {
+      const token = localStorage.getItem('access_token');
+      const response = await fetch('http://172.105.43.228:8001/tasks?limit=50&offset=0', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        }
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || `HTTP ${response.status}: ${response.statusText}`);
       }
-    },
-    {
-      id: '2',
-      title: 'Generate Weekly Performance Report',
-      goal: 'Stakeholder Update',
-      status: 'scheduled',
-      timestamp: '2024-08-05 17:00',
-      timestampLabel: 'Scheduled for',
-      details: {
-        objective: 'Create comprehensive weekly report for stakeholders.',
-        strategy: 'Aggregate data from all trading activities and portfolio changes.',
-      }
-    },
-    {
-      id: '3',
-      title: 'Rebalance Portfolio Q3',
-      goal: 'Maximize Growth',
-      status: 'in-progress',
-      timestamp: '2024-07-28 11:45',
-      timestampLabel: 'Started',
-      details: {
-        objective: 'Rebalance portfolio to maximize growth potential for Q3.',
-        strategy: 'Analyze current allocations and market conditions to optimize positions.',
-      }
-    },
-    {
-      id: '4',
-      title: 'Execute Trade Order #84321',
-      goal: 'Capitalize on Volatility',
-      status: 'completed',
-      timestamp: '2024-07-27 15:20',
-      timestampLabel: 'Completed',
-      details: {
-        objective: 'Execute trade order to capitalize on market volatility.',
-        strategy: 'Place limit orders at optimal price points based on technical analysis.',
-        successMetrics: 'Trade executed successfully with 2.3% profit margin.',
-      }
-    },
-    {
-      id: '5',
-      title: 'Risk Assessment for Crypto Assets',
-      goal: 'Mitigate Portfolio Risk',
-      status: 'completed',
-      timestamp: '2024-07-26 10:05',
-      timestampLabel: 'Completed',
-      details: {
-        objective: 'Assess risk levels across all cryptocurrency holdings.',
-        strategy: 'Use volatility metrics and correlation analysis to identify risk factors.',
-        successMetrics: 'Identified 3 high-risk positions and recommended rebalancing.',
-      }
-    },
-    {
-      id: '6',
-      title: 'Fetch API Data from Exchange',
-      goal: 'Data Synchronization',
-      status: 'failed',
-      timestamp: '2024-07-25 08:30',
-      timestampLabel: 'Failed at',
-      details: {
-        objective: 'Synchronize latest market data from cryptocurrency exchange.',
-        strategy: 'Connect to exchange API and retrieve real-time pricing information.',
-        failureAnalysis: 'API rate limit exceeded. Retry scheduled with exponential backoff.',
-      }
-    },
-  ]);
+
+      const data = await response.json();
+      setTasks(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      setError(err.message || 'Failed to fetch tasks');
+      setTasks([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const filteredTasks = tasks.filter((task) => {
-    const matchesSearch = task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      task.goal.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = task.goal.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesFilter = selectedFilter === 'all' || task.status === selectedFilter;
     return matchesSearch && matchesFilter;
   });
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'scheduled':
-        return 'bg-yellow-500/20 text-yellow-400';
-      case 'in-progress':
-        return 'bg-blue-500/20 text-blue-400';
-      case 'completed':
-        return 'bg-green-500/20 text-green-400';
-      case 'failed':
-        return 'bg-red-500/20 text-red-400';
-      default:
-        return 'bg-gray-500/20 text-gray-400';
+      case 'COMPLETED': return 'from-green-500/20 to-emerald-500/20 border-green-500/30';
+      case 'IN_PROGRESS': return 'from-blue-500/20 to-cyan-500/20 border-blue-500/30';
+      case 'SCHEDULED': return 'from-purple-500/20 to-pink-500/20 border-purple-500/30';
+      case 'FAILED': return 'from-red-500/20 to-orange-500/20 border-red-500/30';
+      default: return 'from-gray-500/20 to-gray-600/20 border-gray-500/30';
     }
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case 'COMPLETED': return 'check_circle';
+      case 'IN_PROGRESS': return 'pending';
+      case 'SCHEDULED': return 'schedule';
+      case 'FAILED': return 'error';
+      default: return 'help';
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'COMPLETED': return 'bg-green-500/20 text-green-400';
+      case 'IN_PROGRESS': return 'bg-blue-500/20 text-blue-400';
+      case 'SCHEDULED': return 'bg-purple-500/20 text-purple-400';
+      case 'FAILED': return 'bg-red-500/20 text-red-400';
+      default: return 'bg-gray-500/20 text-gray-400';
+    }
+  };
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  const getTasksByStatus = (status: FilterType) => {
+    if (status === 'all') return filteredTasks;
+    return filteredTasks.filter(task => task.status === status);
   };
 
   return (
     <div className="flex h-screen w-full bg-gradient-to-br from-[#0a0e1a] via-[#111827] to-[#0f1419] text-white overflow-hidden">
-      {/* Main Content - Full Width */}
       <main className="flex-1 flex flex-col overflow-hidden">
-        {/* Enhanced Header with Gradient */}
+        {/* Header */}
         <header className="relative bg-gradient-to-r from-primary/20 via-accent-cyan/10 to-primary/20 border-b border-white/10 backdrop-blur-xl">
           <div className="flex items-center justify-between px-8 py-4">
-            {/* Left: Title & Stats */}
-            <div className="flex items-center gap-6">
-              <div>
-                <h1 className="text-lg font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
-                  Task Center
-                </h1>
-                <div className="flex items-center gap-4 text-xs mt-1">
-                  <span className="text-gray-400">{filteredTasks.length} tasks</span>
-                  <span className="text-gray-400">|</span>
-                  <span className="text-green-400">{filteredTasks.filter(t => t.status === 'completed').length} completed</span>
-                  <span className="text-gray-400">|</span>
-                  <span className="text-blue-400">{filteredTasks.filter(t => t.status === 'in-progress').length} in progress</span>
-                </div>
-              </div>
+            <div>
+              <h1 className="text-lg font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
+                Task Center
+              </h1>
+              <p className="text-xs text-gray-400 mt-1">Monitor and manage all AI-driven tasks</p>
             </div>
-
-            {/* Right: Search & Actions */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-4">
+              {/* Search */}
               <div className="relative">
-                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-lg">search</span>
                 <input
-                  className="w-80 bg-white/5 backdrop-blur-xl border border-white/10 rounded-lg py-2.5 pl-10 pr-4 text-white placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all duration-200"
-                  placeholder="Search tasks..."
                   type="text"
+                  placeholder="Search tasks..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-64 bg-white/5 border border-white/10 rounded-lg py-2 px-4 pl-10 text-sm text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all duration-200"
                 />
+                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-lg">search</span>
               </div>
-              <button className="flex items-center justify-center h-10 w-10 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-all duration-200 backdrop-blur-sm relative">
-                <span className="material-symbols-outlined text-xl">notifications</span>
-                <span className="absolute top-2 right-2 size-2 rounded-full bg-accent-cyan"></span>
-              </button>
-              <div className="h-8 w-px bg-white/10 mx-2"></div>
+
+              {/* View Toggle */}
+              <div className="flex items-center gap-2 p-1 rounded-lg bg-white/5 border border-white/10">
+                <button
+                  onClick={() => setViewType('kanban')}
+                  className={`p-2 rounded-md transition-all duration-200 ${
+                    viewType === 'kanban' ? 'bg-primary text-white' : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-lg">view_kanban</span>
+                </button>
+                <button
+                  onClick={() => setViewType('table')}
+                  className={`p-2 rounded-md transition-all duration-200 ${
+                    viewType === 'table' ? 'bg-primary text-white' : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-lg">table_rows</span>
+                </button>
+              </div>
+
               <div
                 className="bg-center bg-no-repeat aspect-square bg-cover rounded-lg size-10 ring-2 ring-primary/50 cursor-pointer hover:ring-primary transition-all duration-200"
                 style={{
@@ -182,202 +169,145 @@ const TaskCenter: React.FC<TaskCenterProps> = ({ onNavigate }) => {
           </div>
 
           {/* Filter Pills */}
-          <div className="px-8 pb-3 flex items-center gap-3 overflow-x-auto scrollbar-hide">
-            <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider shrink-0">Filter:</span>
-            {(['all', 'scheduled', 'in-progress', 'completed', 'failed'] as FilterType[]).map((filter) => (
+          <div className="px-8 pb-3 flex items-center gap-3">
+            {(['all', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'FAILED'] as FilterType[]).map((filter) => (
               <button
                 key={filter}
                 onClick={() => setSelectedFilter(filter)}
-                className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all duration-200 shrink-0 ${
+                className={`px-6 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
                   selectedFilter === filter
                     ? 'bg-gradient-to-r from-accent-cyan to-primary text-white shadow-lg shadow-accent-cyan/20'
                     : 'bg-white/5 text-gray-300 hover:bg-white/10 border border-white/10'
                 }`}
               >
-                {filter.charAt(0).toUpperCase() + filter.slice(1).replace('-', ' ')}
+                {filter === 'all' ? 'All Tasks' : filter.replace('_', ' ')}
+                <span className="ml-2 px-2 py-0.5 rounded-full bg-white/10 text-xs">
+                  {filter === 'all' ? filteredTasks.length : getTasksByStatus(filter).length}
+                </span>
               </button>
             ))}
-            <div className="h-6 w-px bg-white/10 mx-2"></div>
-            <button
-              onClick={() => setViewType(viewType === 'kanban' ? 'table' : 'kanban')}
-              className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 hover:text-white text-xs font-medium transition-all duration-200"
-            >
-              <span className="material-symbols-outlined text-sm">
-                {viewType === 'kanban' ? 'view_kanban' : 'table_rows'}
-              </span>
-              {viewType === 'kanban' ? 'Kanban' : 'Table'}
-            </button>
           </div>
         </header>
 
-        {/* Content Area */}
+        {/* Content */}
         <div className="flex-1 overflow-y-auto px-8 py-6 scrollbar-hide">
-          {viewType === 'kanban' ? (
-            <div className="grid grid-cols-4 gap-6">
-              {/* Scheduled Column */}
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="size-2 rounded-full bg-yellow-400"></div>
-                  <h3 className="text-sm font-bold text-white">Scheduled</h3>
-                  <span className="ml-auto text-xs text-gray-400">
-                    {filteredTasks.filter(t => t.status === 'scheduled').length}
-                  </span>
+          {/* Error Message */}
+          {error && (
+            <div className="max-w-7xl mx-auto mb-6">
+              <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20">
+                <div className="flex items-start gap-3">
+                  <span className="material-symbols-outlined text-red-400 text-xl">error</span>
+                  <p className="text-sm text-red-400">{error}</p>
                 </div>
-                {filteredTasks.filter(t => t.status === 'scheduled').map((task) => (
-                  <div
-                    key={task.id}
-                    onClick={() => {
-                      setSelectedTask(task);
-                      setIsPanelOpen(true);
-                    }}
-                    className="p-4 rounded-xl bg-white/5 backdrop-blur-xl border border-white/10 hover:border-yellow-400/50 hover:bg-white/10 transition-all duration-200 cursor-pointer group"
-                  >
-                    <h4 className="text-sm font-semibold text-white mb-2 group-hover:text-yellow-400 transition-colors">
-                      {task.title}
-                    </h4>
-                    <p className="text-xs text-gray-400 mb-3">{task.goal}</p>
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
-                      <span className="material-symbols-outlined text-sm">schedule</span>
-                      <span>{task.timestamp}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* In Progress Column */}
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="size-2 rounded-full bg-blue-400 animate-pulse"></div>
-                  <h3 className="text-sm font-bold text-white">In Progress</h3>
-                  <span className="ml-auto text-xs text-gray-400">
-                    {filteredTasks.filter(t => t.status === 'in-progress').length}
-                  </span>
-                </div>
-                {filteredTasks.filter(t => t.status === 'in-progress').map((task) => (
-                  <div
-                    key={task.id}
-                    onClick={() => {
-                      setSelectedTask(task);
-                      setIsPanelOpen(true);
-                    }}
-                    className="p-4 rounded-xl bg-white/5 backdrop-blur-xl border border-white/10 hover:border-blue-400/50 hover:bg-white/10 transition-all duration-200 cursor-pointer group"
-                  >
-                    <h4 className="text-sm font-semibold text-white mb-2 group-hover:text-blue-400 transition-colors">
-                      {task.title}
-                    </h4>
-                    <p className="text-xs text-gray-400 mb-3">{task.goal}</p>
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
-                      <span className="material-symbols-outlined text-sm">hourglass_top</span>
-                      <span>{task.timestamp}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Completed Column */}
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="size-2 rounded-full bg-green-400"></div>
-                  <h3 className="text-sm font-bold text-white">Completed</h3>
-                  <span className="ml-auto text-xs text-gray-400">
-                    {filteredTasks.filter(t => t.status === 'completed').length}
-                  </span>
-                </div>
-                {filteredTasks.filter(t => t.status === 'completed').map((task) => (
-                  <div
-                    key={task.id}
-                    onClick={() => {
-                      setSelectedTask(task);
-                      setIsPanelOpen(true);
-                    }}
-                    className="p-4 rounded-xl bg-white/5 backdrop-blur-xl border border-white/10 hover:border-green-400/50 hover:bg-white/10 transition-all duration-200 cursor-pointer group"
-                  >
-                    <h4 className="text-sm font-semibold text-white mb-2 group-hover:text-green-400 transition-colors">
-                      {task.title}
-                    </h4>
-                    <p className="text-xs text-gray-400 mb-3">{task.goal}</p>
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
-                      <span className="material-symbols-outlined text-sm">check_circle</span>
-                      <span>{task.timestamp}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Failed Column */}
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="size-2 rounded-full bg-red-400"></div>
-                  <h3 className="text-sm font-bold text-white">Failed</h3>
-                  <span className="ml-auto text-xs text-gray-400">
-                    {filteredTasks.filter(t => t.status === 'failed').length}
-                  </span>
-                </div>
-                {filteredTasks.filter(t => t.status === 'failed').map((task) => (
-                  <div
-                    key={task.id}
-                    onClick={() => {
-                      setSelectedTask(task);
-                      setIsPanelOpen(true);
-                    }}
-                    className="p-4 rounded-xl bg-white/5 backdrop-blur-xl border border-white/10 hover:border-red-400/50 hover:bg-white/10 transition-all duration-200 cursor-pointer group"
-                  >
-                    <h4 className="text-sm font-semibold text-white mb-2 group-hover:text-red-400 transition-colors">
-                      {task.title}
-                    </h4>
-                    <p className="text-xs text-gray-400 mb-3">{task.goal}</p>
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
-                      <span className="material-symbols-outlined text-sm">error</span>
-                      <span>{task.timestamp}</span>
-                    </div>
-                  </div>
-                ))}
               </div>
             </div>
-          ) : (
-            <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl overflow-hidden">
-              <table className="w-full">
-                <thead className="bg-white/5 border-b border-white/10">
-                  <tr>
-                    <th className="text-left px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Task</th>
-                    <th className="text-left px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Goal</th>
-                    <th className="text-left px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Status</th>
-                    <th className="text-left px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Timestamp</th>
-                    <th className="text-right px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/10">
-                  {filteredTasks.map((task) => (
-                    <tr key={task.id} className="hover:bg-white/5 transition-colors">
-                      <td className="px-6 py-4">
-                        <p className="text-sm font-medium text-white">{task.title}</p>
-                      </td>
-                      <td className="px-6 py-4">
-                        <p className="text-sm text-gray-400">{task.goal}</p>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(task.status)}`}>
-                          {task.status.charAt(0).toUpperCase() + task.status.slice(1).replace('-', ' ')}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <p className="text-sm text-gray-400">{task.timestamp}</p>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <button
-                          onClick={() => {
-                            setSelectedTask(task);
-                            setIsPanelOpen(true);
-                          }}
-                          className="text-accent-cyan hover:text-white transition-colors"
-                        >
-                          <span className="material-symbols-outlined">chevron_right</span>
-                        </button>
-                      </td>
+          )}
+
+          {/* Loading State */}
+          {isLoading && (
+            <div className="flex items-center justify-center py-12">
+              <div className="flex items-center gap-3">
+                <div className="size-8 border-4 border-accent-cyan/30 border-t-accent-cyan rounded-full animate-spin"></div>
+                <p className="text-gray-400">Loading tasks...</p>
+              </div>
+            </div>
+          )}
+
+          {/* Empty State */}
+          {!isLoading && !error && filteredTasks.length === 0 && (
+            <div className="flex flex-col items-center justify-center py-12">
+              <span className="material-symbols-outlined text-gray-600 text-6xl mb-4">task_alt</span>
+              <p className="text-gray-400 text-lg">No tasks found</p>
+            </div>
+          )}
+
+          {/* Kanban View */}
+          {!isLoading && viewType === 'kanban' && filteredTasks.length > 0 && (
+            <div className="max-w-7xl mx-auto grid grid-cols-4 gap-6">
+              {(['SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'FAILED'] as const).map((status) => (
+                <div key={status} className="flex flex-col">
+                  <div className="mb-4 p-3 rounded-lg bg-white/5 border border-white/10">
+                    <h3 className="text-sm font-bold text-white">{status.replace('_', ' ')}</h3>
+                    <p className="text-xs text-gray-400 mt-1">{getTasksByStatus(status).length} tasks</p>
+                  </div>
+                  <div className="space-y-3 flex-1">
+                    {getTasksByStatus(status).map((task) => (
+                      <div
+                        key={task.id}
+                        onClick={() => {
+                          setSelectedTask(task);
+                          setIsPanelOpen(true);
+                        }}
+                        className={`p-4 rounded-xl bg-gradient-to-br ${getStatusColor(task.status)} backdrop-blur-xl border cursor-pointer hover:scale-[1.02] transition-all duration-200 group`}
+                      >
+                        <div className="flex items-start gap-3 mb-3">
+                          <span className={`material-symbols-outlined text-xl ${getStatusBadge(task.status).split(' ')[1]}`}>
+                            {getStatusIcon(task.status)}
+                          </span>
+                          <div className="flex-1">
+                            <h4 className="text-sm font-bold text-white group-hover:text-accent-cyan transition-colors line-clamp-2">
+                              {task.goal}
+                            </h4>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-gray-400">
+                          <span>{task.steps.length} steps</span>
+                          <span>{formatDate(task.created_at)}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Table View */}
+          {!isLoading && viewType === 'table' && filteredTasks.length > 0 && (
+            <div className="max-w-7xl mx-auto">
+              <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl overflow-hidden">
+                <table className="w-full">
+                  <thead className="bg-white/5 border-b border-white/10">
+                    <tr>
+                      <th className="text-left py-3 px-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Task</th>
+                      <th className="text-left py-3 px-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Status</th>
+                      <th className="text-left py-3 px-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Steps</th>
+                      <th className="text-left py-3 px-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Created</th>
+                      <th className="text-left py-3 px-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Updated</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-white/10">
+                    {filteredTasks.map((task) => (
+                      <tr
+                        key={task.id}
+                        onClick={() => {
+                          setSelectedTask(task);
+                          setIsPanelOpen(true);
+                        }}
+                        className="hover:bg-white/5 cursor-pointer transition-colors"
+                      >
+                        <td className="py-3 px-4">
+                          <p className="text-sm font-semibold text-white">{task.goal}</p>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusBadge(task.status)}`}>
+                            {task.status.replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="text-sm text-gray-400">{task.steps.length}</span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="text-sm text-gray-400">{formatDate(task.created_at)}</span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="text-sm text-gray-400">{formatDate(task.updated_at)}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>
@@ -385,76 +315,78 @@ const TaskCenter: React.FC<TaskCenterProps> = ({ onNavigate }) => {
 
       {/* Right Panel */}
       {isPanelOpen && selectedTask && (
-        <aside className="w-96 bg-white/5 backdrop-blur-xl border-l border-white/10 flex flex-col overflow-hidden animate-slideInRight">
-          {/* Panel Header */}
-          <div className="flex items-center justify-between p-6 border-b border-white/10">
-            <h3 className="text-lg font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
-              Task Details
-            </h3>
-            <button
-              onClick={() => setIsPanelOpen(false)}
-              className="text-gray-400 hover:text-white transition-colors p-1 hover:bg-white/10 rounded-lg"
-            >
-              <span className="material-symbols-outlined">close</span>
-            </button>
+        <div className="w-96 border-l border-white/10 bg-gradient-to-br from-[#1a1f2e] to-[#0f1419] flex flex-col">
+          <div className="p-6 border-b border-white/10">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-white">Task Details</h2>
+              <button
+                onClick={() => setIsPanelOpen(false)}
+                className="text-gray-400 hover:text-white transition-colors"
+              >
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className={`material-symbols-outlined text-2xl ${getStatusBadge(selectedTask.status).split(' ')[1]}`}>
+                {getStatusIcon(selectedTask.status)}
+              </span>
+              <div className="flex-1">
+                <h3 className="text-base font-bold text-white">{selectedTask.goal}</h3>
+                <span className={`inline-block mt-1 px-3 py-1 rounded-full text-xs font-semibold ${getStatusBadge(selectedTask.status)}`}>
+                  {selectedTask.status.replace('_', ' ')}
+                </span>
+              </div>
+            </div>
           </div>
 
-          {/* Panel Content */}
           <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
-            {/* Task Header */}
-            <div className="p-4 rounded-xl bg-gradient-to-br from-primary/20 to-accent-cyan/10 border border-primary/30">
-              <h4 className="text-base font-bold text-white mb-2">{selectedTask.title}</h4>
-              <p className="text-sm text-gray-300 mb-3">{selectedTask.goal}</p>
-              <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(selectedTask.status)}`}>
-                {selectedTask.status.charAt(0).toUpperCase() + selectedTask.status.slice(1).replace('-', ' ')}
-              </span>
+            {/* Timestamps */}
+            <div className="space-y-3">
+              <div className="p-3 rounded-lg bg-white/5 border border-white/10">
+                <p className="text-xs text-gray-400 mb-1">Created</p>
+                <p className="text-sm text-white">{formatDate(selectedTask.created_at)}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-white/5 border border-white/10">
+                <p className="text-xs text-gray-400 mb-1">Last Updated</p>
+                <p className="text-sm text-white">{formatDate(selectedTask.updated_at)}</p>
+              </div>
             </div>
 
-            {/* Details */}
-            {selectedTask.details && (
-              <div className="space-y-4">
-                <div className="p-4 rounded-lg bg-white/5">
-                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Objective</p>
-                  <p className="text-sm text-gray-200">{selectedTask.details.objective}</p>
-                </div>
-                <div className="p-4 rounded-lg bg-white/5">
-                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Strategy</p>
-                  <p className="text-sm text-gray-200">{selectedTask.details.strategy}</p>
-                </div>
-                {selectedTask.details.successMetrics && (
-                  <div className="p-4 rounded-lg bg-gradient-to-br from-green-500/10 to-emerald-500/10 border border-green-500/20">
-                    <p className="text-xs font-semibold text-green-400 uppercase tracking-wider mb-2">Success Metrics</p>
-                    <p className="text-sm text-gray-200">{selectedTask.details.successMetrics}</p>
+            {/* Steps */}
+            <div>
+              <h4 className="text-sm font-bold text-white mb-3">Steps ({selectedTask.steps.length})</h4>
+              <div className="space-y-2">
+                {selectedTask.steps.map((step, index) => (
+                  <div key={step.id} className="p-3 rounded-lg bg-white/5 border border-white/10">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-xs font-semibold text-accent-cyan">Step {index + 1}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-xs ${
+                        step.status === 'COMPLETED' ? 'bg-green-500/20 text-green-400' :
+                        step.status === 'FAILED' ? 'bg-red-500/20 text-red-400' :
+                        'bg-blue-500/20 text-blue-400'
+                      }`}>
+                        {step.status}
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-300">{step.type}</p>
                   </div>
-                )}
-                {selectedTask.details.failureAnalysis && (
-                  <div className="p-4 rounded-lg bg-gradient-to-br from-red-500/10 to-orange-500/10 border border-red-500/20">
-                    <p className="text-xs font-semibold text-red-400 uppercase tracking-wider mb-2">Failure Analysis</p>
-                    <p className="text-sm text-gray-200">{selectedTask.details.failureAnalysis}</p>
-                  </div>
-                )}
+                ))}
+              </div>
+            </div>
+
+            {/* Logs */}
+            {selectedTask.logs && selectedTask.logs.length > 0 && (
+              <div>
+                <h4 className="text-sm font-bold text-white mb-3">Logs</h4>
+                <div className="space-y-1 p-3 rounded-lg bg-black/30 border border-white/10 max-h-64 overflow-y-auto scrollbar-hide">
+                  {selectedTask.logs.map((log, index) => (
+                    <p key={index} className="text-xs text-gray-400 font-mono">{log}</p>
+                  ))}
+                </div>
               </div>
             )}
-
-            {/* Timestamp */}
-            <div className="p-4 rounded-lg bg-white/5">
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">{selectedTask.timestampLabel}</p>
-              <p className="text-sm text-white">{selectedTask.timestamp}</p>
-            </div>
           </div>
-
-          {/* Panel Footer */}
-          <div className="p-6 border-t border-white/10 bg-gradient-to-t from-black/20 to-transparent">
-            <div className="flex gap-3">
-              <button className="flex-1 text-center font-bold py-3 px-4 rounded-xl bg-white/5 text-white hover:bg-white/10 border border-white/10 transition-all duration-200">
-                Archive
-              </button>
-              <button className="flex-1 text-center font-bold py-3 px-4 rounded-xl bg-gradient-to-r from-accent-cyan to-primary text-white hover:shadow-lg hover:shadow-primary/30 transition-all duration-200">
-                View Logs
-              </button>
-            </div>
-          </div>
-        </aside>
+        </div>
       )}
     </div>
   );
