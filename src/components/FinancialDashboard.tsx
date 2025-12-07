@@ -135,8 +135,14 @@ const FinancialDashboard: React.FC<FinancialDashboardProps> = ({ onNavigate }) =
           rawAdvice: advice
         });
       }
-    } catch (err) {
-      console.error('Failed to fetch weekly analytics:', err);
+    } catch (err: any) {
+      // Silently handle CORS and network errors - don't break the UI
+      if (err.message?.includes('CORS') || err.message?.includes('Failed to fetch')) {
+        console.warn('Weekly analytics unavailable due to CORS policy. This is a backend configuration issue.');
+      } else {
+        console.error('Failed to fetch weekly analytics:', err);
+      }
+      // Leave weeklyAnalytics as null - the UI will show "No analytics available"
     } finally {
       setAnalyticsLoading(false);
     }

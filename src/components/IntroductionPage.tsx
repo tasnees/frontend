@@ -27,14 +27,14 @@ const IntroductionPage: React.FC<IntroductionPageProps> = ({ onNavigate }) => {
       iconColor: 'text-accent-cyan',
       title: 'AI Agent Console',
       description: 'Interact with your AI financial advisor, get market insights, and execute automated strategies.',
-      link: 'agent'
+      link: 'agent-console'
     },
     {
       icon: 'task_alt',
       iconColor: 'text-green-400',
       title: 'Task Center',
       description: 'Manage and track all AI-generated tasks, from market analysis to trade execution.',
-      link: 'tasks'
+      link: 'task-center'
     },
     {
       icon: 'approval',
@@ -55,7 +55,7 @@ const IntroductionPage: React.FC<IntroductionPageProps> = ({ onNavigate }) => {
       iconColor: 'text-gray-400',
       title: 'Vault Settings',
       description: 'Configure spending limits, asset preferences, and security settings for your vault.',
-      link: 'vault'
+      link: 'vault-settings'
     }
   ];
 
@@ -135,7 +135,7 @@ const IntroductionPage: React.FC<IntroductionPageProps> = ({ onNavigate }) => {
                 </p>
                 <div className="flex items-center gap-4">
                   <button
-                    onClick={() => onNavigate && onNavigate('agent')}
+                    onClick={() => onNavigate && onNavigate('agent-console')}
                     className="px-6 py-3 rounded-xl bg-gradient-to-r from-accent-cyan to-primary text-white font-semibold hover:shadow-lg hover:shadow-primary/30 transition-all duration-200"
                   >
                     <span className="flex items-center gap-2">

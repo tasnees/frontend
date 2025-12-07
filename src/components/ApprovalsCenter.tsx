@@ -30,60 +30,17 @@ const ApprovalsCenter: React.FC<ApprovalsCenterProps> = ({ onNavigate }) => {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
 
-  // Fetch approvals when component mounts or filter changes
+  // Fetch approvals when component mounts
   React.useEffect(() => {
-    if (selectedFilter === 'pending') {
-      fetchPendingApprovals();
-    } else if (selectedFilter === 'all') {
-      fetchAllApprovals();
-    }
-  }, [selectedFilter]);
+    fetchApprovals();
+  }, []);
 
-  const fetchPendingApprovals = async () => {
-    console.log('Fetching pending approvals...');
+  const fetchApprovals = async () => {
     setIsLoading(true);
     setError('');
 
     try {
       const token = localStorage.getItem('access_token');
-      console.log('Token:', token ? 'exists' : 'missing');
-      
-      const response = await fetch('http://172.105.43.228:8001/approvals/pending', {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-        }
-      });
-
-      console.log('Response status:', response.status);
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error('Error response:', errorData);
-        throw new Error(errorData.detail || `HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      console.log('Received data:', data);
-      setApprovals(Array.isArray(data) ? data : []);
-    } catch (err: any) {
-      console.error('Fetch error:', err);
-      setError(err.message || 'Failed to fetch pending approvals');
-      setApprovals([]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const fetchAllApprovals = async () => {
-    console.log('Fetching all approvals...');
-    setIsLoading(true);
-    setError('');
-
-    try {
-      const token = localStorage.getItem('access_token');
-      console.log('Token:', token ? 'exists' : 'missing');
       
       const response = await fetch('http://172.105.43.228:8001/approvals/history?limit=50', {
         method: 'GET',
@@ -93,28 +50,28 @@ const ApprovalsCenter: React.FC<ApprovalsCenterProps> = ({ onNavigate }) => {
         }
       });
 
-      console.log('Response status:', response.status);
-
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        console.error('Error response:', errorData);
         throw new Error(errorData.detail || `HTTP ${response.status}: ${response.statusText}`);
       }
 
       const data = await response.json();
-      console.log('Received data:', data);
       setApprovals(Array.isArray(data) ? data : []);
     } catch (err: any) {
-      console.error('Fetch error:', err);
-      setError(err.message || 'Failed to fetch approval history');
+      setError(err.message || 'Failed to fetch approvals');
       setApprovals([]);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Use approvals directly - no additional filtering needed since API returns correct data
-  const filteredApprovals = approvals;
+  // Filter approvals based on selected filter
+  const filteredApprovals = React.useMemo(() => {
+    if (selectedFilter === 'all') {
+      return approvals;
+    }
+    return approvals.filter(approval => approval.status === selectedFilter);
+  }, [approvals, selectedFilter]);
 
   const getRiskColor = (risk: string) => {
     switch (risk) {
