@@ -1,0 +1,71 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+    content: [
+        "./index.html",
+        "./src/**/*.{js,ts,jsx,tsx}",
+    ],
+    darkMode: 'class',
+    theme: {
+        extend: {
+            colors: {
+                primary: '#1152d4',
+                'background-light': '#f0f2f5',
+                'background-dark': '#0D1117',
+                'accent-cyan': '#00F5D4',
+                'accent-magenta': '#D42FCD',
+                'text-primary': '#EAEFF4',
+                'text-secondary': '#8A94A6',
+                'surface-dark': '#181E2C',
+                'surface-light': '#ffffff',
+                'border-light': '#dfe4ea',
+                'border-dark': '#30363d',
+                'text-light-primary': '#1c1e21',
+                'text-dark-primary': '#e6edf3',
+                'text-light-secondary': '#65676b',
+                'text-dark-secondary': '#848d97',
+                'status-green': '#28a745',
+                'status-red': '#dc3545',
+                'status-blue': '#0d6efd',
+                'status-gray': '#6c757d',
+                success: '#10B981',
+                danger: '#EF4444',
+                warning: '#F59E0B',
+                teal: '#00F5D4',
+                violet: '#9B5DE5',
+                'card-dark': '#161D2B',
+                'accent-green': '#00FF99',
+                'accent-blue': '#4A90E2',
+                'text-muted-dark': '#9da6b9',
+                'text-muted-light': '#6b7280',
+                'card-light': '#ffffff',
+                'text-primary-light': '#1f2937',
+                'text-primary-dark': '#f9fafb',
+                'text-secondary-light': '#6b7280',
+                'text-secondary-dark': '#9da6b9',
+                accent: '#007BFF',
+            },
+            fontFamily: {
+                display: ['Manrope', 'sans-serif'],
+            },
+            borderRadius: {
+                DEFAULT: '0.5rem',
+                lg: '1rem',
+                xl: '1.5rem',
+                full: '9999px',
+            },
+            boxShadow: {
+                'glow-green': '0 0 8px 0 rgba(0, 255, 153, 0.5)',
+            },
+            animation: {
+                'float-slow': 'float 6s ease-in-out infinite',
+            },
+            keyframes: {
+                float: {
+                    '0%, 100%': { transform: 'translateY(0px)' },
+                    '50%': { transform: 'translateY(-20px)' },
+                },
+            },
+        },
+    },
+    plugins: [],
+}
